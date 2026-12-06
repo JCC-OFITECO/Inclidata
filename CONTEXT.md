@@ -11,7 +11,7 @@
 - **Frontend/UI:** Dash 4.x + Dash Mantine Components v2 + Dash Bootstrap Components
 - **Visualización interactiva:** Plotly
 - **Generación PDF:** `engines/html_engine.py` + `utils/report_engine.py` (trasplantados de Maketator) → Playwright/Chromium
-- **Datos:** Pandas 2.x (pin <3.0), NumPy, SciPy
+- **Datos:** Pandas 3.0, NumPy, SciPy, PyArrow (versiones fijadas con `==` en `requirements.txt`)
 - **Validación:** Pydantic v2 (modelos en `models/`, reducidos tras migración)
 - **Testing:** pytest
 

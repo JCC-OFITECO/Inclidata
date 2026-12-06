@@ -19,15 +19,15 @@ Las plantillas de informe **no se diseñan en IncliData**. Se crean en Maketator
 
 ## Stack tecnológico
 
-| Capa | Tecnología | Versión mínima |
+| Capa | Tecnología | Versión (fijada en `requirements.txt`) |
 |---|---|---|
-| Framework web | Dash | 4.x |
-| Componentes UI | Dash Mantine Components v2 + Dash Bootstrap Components | 2.5.1 / 2.0.4 |
-| Visualización interactiva | Plotly | 6.5 |
-| Motor PDF | HTML → Playwright/Chromium (via `engines/html_engine.py`) | playwright 1.x |
-| Datos | Pandas (pin <3.0) + NumPy + SciPy | 2.x / 2.4 / 1.17 |
-| Validación (reducida) | Pydantic v2 | 2.0 |
-| Tests | pytest | 8.0 |
+| Framework web | Dash | 4.4.1 |
+| Componentes UI | Dash Mantine Components v2 + Dash Bootstrap Components | 2.8.0 / 2.0.4 |
+| Visualización interactiva | Plotly | 6.9.0 |
+| Motor PDF | HTML → Playwright/Chromium (via `engines/html_engine.py`) | playwright 1.61.0 |
+| Datos | Pandas + NumPy + SciPy (+ PyArrow) | 3.0.5 / 2.5.2 / 1.17.0 (25.0.1) |
+| Validación (reducida) | Pydantic v2 | 2.12.5 |
+| Tests | pytest | 9.2.0 |
 
 **Motor activo:** HTML/Playwright, trasplantado de Maketator. ReportLab está archivado en `info/legacy/` y fuera de `requirements.txt`.
 

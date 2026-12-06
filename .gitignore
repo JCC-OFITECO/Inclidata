@@ -39,3 +39,7 @@ prompt_temp/
 
 # Datos de sensor (no se versionan; usar json_inclis/.gitkeep para preservar la carpeta)
 json_inclis/*.json
+
+# Datos del módulo IPI (SQLite + Parquet por sensor, y conexiones.json con credenciales; no se versionan)
+ipi_data/*
+!ipi_data/.gitkeep

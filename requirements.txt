@@ -39,6 +39,7 @@ sqlmodel==0.0.39  # solo para satisfacer import condicional de html_engine (stub
 requests==2.32.5
 openpyxl==3.1.5
 XlsxWriter==3.2.9
+pymysql==1.2.3  # módulo IPI: importación desde SIGAP (import diferido; solo se usa al conectar)
 icecream==2.1.10
 
 # Windows

@@ -101,13 +101,31 @@ Las plantillas de informe se diseñan en Maketator (editor eliminado de IncliDat
 
 ---
 
+🧭 Módulo IPI (/ipi)
+
+    Vertical aislado trasplantado de Inclidata_IPI (DEC-011). Archivos: pages/ipi.py,
+    pages/ipi_layout.py, utils/ipi_*.py, utils/funciones_ipi.py, utils/funciones_importar_ipi.py,
+    utils/funciones_importar_sigap.py, utils/renormalizar.py. Datos en ipi_data/ (no versionado).
+
+    Reglas del módulo:
+    - Ningún dato de lectura entra en stores Dash (solo metadatos); las lecturas se consultan
+      en servidor vía utils/ipi_store.py.
+    - Todos los IDs de componentes llevan prefijo `ipi-`.
+    - Series temporales con go.Scattergl, nunca go.Scatter.
+    - NULL ≠ 0 en columnas nullable (eje B de uniaxiales = NULL).
+    - SQLite con sqlite3 de la stdlib, sin ORM; INSERT OR REPLACE prohibido en `campanas`.
+    - Los callbacks no regeneran el cálculo: comprueban ipi_calc.calc_vigente y encolan.
+    - El módulo no importa nada del motor PDF.
+
+---
+
 🚦 Arranque dual (app.py)
 
     Estable (por defecto): debug=False, use_reloader=False
     Dev (INCLIDATA_DEBUG=1): debug=True, dev_tools_hot_reload=False, exclude_patterns=[...]
 
     exclude_patterns es CRÍTICO en modo dev: evita que el reloader reinicie el servidor cuando
-    la app escribe archivos en runtime (json_inclis, logs, registry.json). Sin esto los callbacks
+    la app escribe archivos en runtime (json_inclis, ipi_data, logs, registry.json). Sin esto los callbacks
     en vuelo mueren con "server did not respond".
 
 ---

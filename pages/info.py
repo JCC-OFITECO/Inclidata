@@ -226,15 +226,15 @@ def _crear_panel_documentacion_usuario():
                     dmc.AccordionControl(
                         dmc.Group([
                             DashIconify(icon="mdi:numeric-5-circle", width=20, color="#7950f2"),
-                            dmc.Text("Crear Plantillas PDF", fw=500),
+                            dmc.Text("Plantillas PDF", fw=500),
                         ], gap="sm"),
                     ),
                     dmc.AccordionPanel([
                         dmc.List([
-                            dmc.ListItem("Usa el 'Editor de Plantillas' para diseñar"),
-                            dmc.ListItem("Añade textos, imágenes, gráficos y tablas"),
-                            dmc.ListItem("Configura posición y estilo de cada elemento"),
-                            dmc.ListItem("Guarda como JSON para reutilizar"),
+                            dmc.ListItem("Las plantillas se diseñan en Maketator, no en IncliData"),
+                            dmc.ListItem("Cada plantilla es una carpeta en 'biblioteca_plantillas/html/'"),
+                            dmc.ListItem("Aparecen en el desplegable del informe en 'Graficar'"),
+                            dmc.ListItem("IncliData solo las imprime con los datos del sensor"),
                         ], size="sm", spacing="xs"),
                     ]),
                 ], value="plantillas"),
@@ -289,12 +289,6 @@ def _crear_panel_documentacion_desarrollador():
                 "Motor de renderizado, scripts de gráficos y tablas",
                 "ANALISIS_GENERACION_PDF.md",
                 "orange"
-            ),
-            _crear_tarjeta_doc(
-                "🎨 Editor de Plantillas",
-                "Arquitectura del editor visual WYSIWYG",
-                "DOCUMENTACION_EDITOR_PLANTILLAS.md",
-                "grape"
             ),
             _crear_tarjeta_doc(
                 "📦 Librerías por Archivo",

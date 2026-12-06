@@ -131,6 +131,20 @@ Registro de decisiones relevantes. Formato: **Estado** / **Decisión** / **Motiv
 
 ---
 
+## DEC-010 — Re-trasplante del motor HTML: solo motor `html`, sin `dinamico`
+
+**Estado:** Aprobada (2026-12-06, decisión del usuario)
+
+**Decisión:** IncliData mantiene únicamente el motor `html`. El motor `dinamico` de Maketator no se trae ("no aplica en IncliData"). El re-trasplante del motor (sprint S4) sustituye `engines/html_engine.py` por el de maketator_web `48e245f`, actualiza los scripts de inclinómetros ya presentes, añade `grafico_inclinometro_v3`, `grafico_escala_inclis_v2`, `nesima_lect_incli_v2`, los módulos `utils/campanas_inclis.py` y `utils/lectura_delta.py`, y las plantillas `Incli_vertical_00_iter_1` a `iter_5`. Todo copia literal, sin modificar.
+
+**Motivo:** El motor de IncliData era idéntico byte a byte al de Maketator `54561ca1` (2026-06-29), sin parches locales, y las plantillas de inclinómetros nuevas de Maketator (`iter_3` a `iter_5`) usan scripts que IncliData no tenía.
+
+**Consecuencia:** `utils/report_engine.py` no se toca (su única diferencia con Maketator es el registro del motor `dinamico`). `utils/script_registry.py` y `utils/template_service.py` NO se traen de Maketator: tienen el mismo nombre pero distinto contrato, y se conservan las versiones de IncliData. No se traen los módulos que el motor solo importa en ramas de mapa, sinóptico o consulta a servidor (`datos_cache`, `gis_client`, `alarma_*`, `sensor_palette`, `sensor_clave`, `serie_function_registry`, `sinoptico_componentes`, `core/data_fetcher`), ni los scripts de Maketator que no son de inclinómetros. `grafico_spline_l9_v2.py` se deja en su versión anterior porque la nueva exige `utils/sensor_palette`. Cambios visibles en informes existentes: los huecos de imagen sin asignar dejan de imprimirse y la tabla lleva una fila menos por página.
+
+**Fuente:** Comparación de repositorios del 2026-12-06 (IncliData `610e3809`, maketator_web `48e245f`); sprint S4.
+
+---
+
 ## Pendiente de confirmar (desde `ESTUDIO_impresion_independiente.md §7`)
 
 Las siguientes preguntas del estudio no tienen evidencia de resolución explícita:

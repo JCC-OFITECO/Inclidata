@@ -45,42 +45,72 @@ _json_cache: dict[str, dict] = {}
 CELL_FUNCTION_METADATA: dict[str, Any] = {
     "nombre": "columna_incli_json",
     "devuelve": "lista",
-    "descripcion": (
-        "Devuelve la lista de valores del campo ``clave`` del array calc para una "
-        "campaña de inclinómetro JSON. Un elemento por profundidad. "
-        "Activa el modo expansión multi-fila del motor cuando se usa en autorrelleno. "
-        "Devuelve [] si la campaña no existe o no está activa."
-    ),
+    "descripcion": {
+        "es": (
+            "Devuelve la lista de valores del campo ``clave`` del array calc para una "
+            "campaña de inclinómetro JSON. Un elemento por profundidad. "
+            "Activa el modo expansión multi-fila del motor cuando se usa en autorrelleno. "
+            "Devuelve [] si la campaña no existe o no está activa."
+        ),
+        "en": (
+            "Returns the list of ``clave`` field values from the calc array for an "
+            "inclinometer JSON campaign. One element per depth. "
+            "Activates the engine's multi-row expansion mode when used in autofill. "
+            "Returns [] if the campaign does not exist or is not active."
+        ),
+    },
     "parametros": [
         {
             "nombre": "sensor",
             "tipo": "texto",
-            "descripcion": (
-                "Stem del JSON en json_inclis/. "
-                "Usar ref:contexto clave:$CURRENT para el sensor del informe."
-            ),
+            "descripcion": {
+                "es": (
+                    "Stem del JSON en json_inclis/. "
+                    "Usar ref:contexto clave:$CURRENT para el sensor del informe."
+                ),
+                "en": (
+                    "JSON stem in json_inclis/. "
+                    "Use ref:contexto key:$CURRENT for the report's sensor."
+                ),
+            },
         },
         {
             "nombre": "fecha",
             "tipo": "texto",
-            "descripcion": (
-                "Fecha ISO exacta de la campaña (clave en el JSON). "
-                "Ej: '2023-11-09T04:34:02'. Usar ref:contexto con la clave inyectada "
-                "desde el nivel estático (p.ej. 'fecha_ultima')."
-            ),
+            "descripcion": {
+                "es": (
+                    "Fecha ISO exacta de la campaña (clave en el JSON). "
+                    "Ej: '2023-11-09T04:34:02'. Usar ref:contexto con la clave inyectada "
+                    "desde el nivel estático (p.ej. 'fecha_ultima')."
+                ),
+                "en": (
+                    "Exact ISO date of the campaign (key in the JSON). "
+                    "E.g. '2023-11-09T04:34:02'. Use ref:contexto with the key injected "
+                    "from the static level (e.g. 'fecha_ultima')."
+                ),
+            },
         },
         {
             "nombre": "clave",
             "tipo": "texto",
-            "descripcion": (
-                "Campo del objeto calc a extraer. "
-                "Ej: 'depth', 'desp_a', 'desp_b', 'abs_dev_a', 'abs_dev_b'."
-            ),
+            "descripcion": {
+                "es": (
+                    "Campo del objeto calc a extraer. "
+                    "Ej: 'depth', 'desp_a', 'desp_b', 'abs_dev_a', 'abs_dev_b'."
+                ),
+                "en": (
+                    "Field of the calc object to extract. "
+                    "E.g. 'depth', 'desp_a', 'desp_b', 'abs_dev_a', 'abs_dev_b'."
+                ),
+            },
         },
         {
             "nombre": "decimales",
             "tipo": "numero",
-            "descripcion": "Decimales para redondear valores numéricos (default 2).",
+            "descripcion": {
+                "es": "Decimales para redondear valores numéricos (default 2).",
+                "en": "Decimal places to round numeric values (default 2).", "he": "מספר ספרות עשרוניות לעיגול ערכים מספריים (ברירת מחדל 2).",
+            },
         },
     ],
 }

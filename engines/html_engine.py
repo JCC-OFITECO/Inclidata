@@ -30,12 +30,13 @@ import importlib.util
 import inspect
 import json
 import logging
+import os
 import re as _re
 import sys
 import tempfile
 import threading
 import time
-from datetime import datetime as _dt, timezone
+from datetime import datetime as _dt, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +45,11 @@ from utils.cell_function_registry import get_function as _get_cell_fn
 from utils.template_service import _encontrar_json_plantilla, cargar_plantilla
 
 logger = logging.getLogger(__name__)
+
+# [VERIFICAR EN SERVIDOR] Chromium requiere --no-sandbox cuando corre como usuario
+# no-root dentro de un contenedor Docker sin la capability SYS_ADMIN.
+# Activar con PLAYWRIGHT_NO_SANDBOX=1 en el entorno del contenedor (ver DEPLOY.md).
+_PLAYWRIGHT_ARGS: list[str] = ["--no-sandbox"] if os.environ.get("PLAYWRIGHT_NO_SANDBOX") else []
 
 _PROJECT_ROOT    = Path(__file__).parent.parent
 _GRAFICOS_ROOT   = _PROJECT_ROOT / "biblioteca_graficos"   # raíz — para rutas con namespace
@@ -70,6 +76,12 @@ _DYNAMIC_CTX_PARAMS: frozenset[str] = frozenset({
     "fecha_inicio", "fecha_fin", "fecha_inicial", "fecha_final",
     "fecha_seleccionada",
 })
+
+# Espera maxima a que el contenido quede listo antes de imprimir el PDF.
+# Sustituye a la antigua espera fija de 3 s, que era una carrera: en maquinas con la
+# cache de Chromium fria la inicializacion de Plotly la superaba y el PDF salia a medias.
+RENDER_ESPERA_MAX_MS = 30_000
+RENDER_SONDEO_MS = 250
 
 # ── Estilos institucionales L9-Modern Insights ────────────────────────────────
 # Incluidos en el <head> de todo documento generado por el motor HTML.
@@ -135,6 +147,28 @@ _A4_LANDSCAPE_H = 21.0
 # Conversión cm → px (96 dpi: 1 in = 96 px, 1 in = 2.54 cm)
 _CM_TO_PX = 37.8
 
+_PX_CM = 2.54 / 96.0  # 1 px CSS a 96 dpi, expresado en centímetros
+
+
+def _alto_total_tabla_cm(
+    n_filas: int,
+    alto_fila_cm: float,
+    alto_estatico_cm: float,
+) -> float:
+    """Altura real que ocupará la tabla renderizada en Chromium, en centímetros.
+
+    Chromium trata `height` en una celda de tabla como mínimo de contenido y
+    suma el `border-bottom` (1 px) por encima de la altura declarada. A eso se
+    añaden ~3 px del borde inferior del thead y del borde del contenedor
+    redondeado. Ignorar este coste hacía que la última fila cayera fuera del
+    `overflow:hidden` del contenedor y desapareciera del PDF sin aviso.
+
+    Es la única fuente de verdad para calcular capacidad de filas o alto de
+    contenedor de una tabla autorrellenada.
+    """
+    return alto_estatico_cm + n_filas * (alto_fila_cm + _PX_CM) + 3 * _PX_CM
+
+
 # ── Log de ejecución por hilo ─────────────────────────────────────────────────
 
 _tl = threading.local()
@@ -145,6 +179,24 @@ def _emit_log(hito: str, **data: object) -> None:
     log: list | None = getattr(_tl, "execution_log", None)
     if log is not None:
         log.append({"hito": hito, "ts": _dt.now(timezone.utc).isoformat(), **data})
+
+
+def _detectar_sensores_sin_datos(solicitados: list[str], historico: list[dict]) -> list[str]:
+    """Devuelve la sublista de sensores solicitados que no aparecen en el histórico.
+
+    Compara con strip() en ambos lados para evitar falsos positivos por espacios.
+
+    Args:
+        solicitados: Lista de nombres de sensor pedidos al servidor.
+        historico:   Filas del resultado de fetch_temporal_data (lista de dicts con NOM_SENSOR).
+
+    Returns:
+        Subconjunto de ``solicitados`` sin ninguna fila en ``historico``.
+    """
+    if not solicitados:
+        return []
+    con_datos = {str(f.get("NOM_SENSOR", "")).strip() for f in historico}
+    return [s for s in solicitados if s.strip() not in con_datos]
 
 
 # ── Helpers de dimensión ──────────────────────────────────────────────────────
@@ -365,7 +417,7 @@ def _elem_texto(elem: dict, context: dict) -> str:
     color   = _css_color(est.get("font_color") or est.get("color"), "#000000")
     family  = est.get("font_family") or est.get("fontFamily") or "Arial, sans-serif"
     weight  = est.get("font_weight") or est.get("fontWeight") or "normal"
-    align   = est.get("text_align") or est.get("textAlign") or "left"
+    align   = est.get("alineacion_h") or est.get("text_align") or est.get("textAlign") or "left"
     bg      = _css_color(est.get("background_color") or est.get("color_fondo"))
     opacity = _opacity(est)
     return (
@@ -377,8 +429,13 @@ def _elem_texto(elem: dict, context: dict) -> str:
     )
 
 
-def _elem_imagen(elem: dict, plantilla_dir: Path) -> str:
-    """Genera el HTML de un elemento ``imagen`` con ruta file:/// absoluta."""
+def _elem_imagen(elem: dict, plantilla_dir: Path, context: dict | None = None) -> str:
+    """Genera el HTML de un elemento ``imagen`` con ruta file:/// absoluta.
+
+    En render final (``context`` presente y ``is_maquetacion`` ausente/False)
+    se omite el placeholder punteado cuando la imagen no tiene ruta resoluble;
+    en maquetación se conserva para dar feedback visual al usuario.
+    """
     geo = elem.get("geometria") or {}
     img = elem.get("imagen") or {}
     img_cfg = elem.get("imagen_config") or {}
@@ -401,6 +458,8 @@ def _elem_imagen(elem: dict, plantilla_dir: Path) -> str:
     file_uri = _resolve_asset(ruta, plantilla_dir)
 
     if not file_uri:
+        if context is not None and not context.get("is_maquetacion"):
+            return ""
         safe_ruta = _html_std.escape(ruta or "")
         return (
             f'<div style="position:absolute;left:{x}cm;top:{y}cm;width:{w}cm;height:{h}cm;'
@@ -473,10 +532,12 @@ def _elem_imagen_dinamica(elem: dict, context: dict, plantilla_dir: Path) -> str
         (context.get("imagenes_dinamicas") or {}).get(elem_id) or ""
     )
     if not nombre_imagen:
-        return (
-            f'<div style="{base_style}font-size:7pt;color:#aaa;">'
-            f'[Sin imagen asignada]</div>'
-        )
+        if context.get("is_maquetacion"):
+            return (
+                f'<div style="{base_style}font-size:7pt;color:#aaa;">'
+                f'[Sin imagen asignada]</div>'
+            )
+        return ""
 
     img_path = _IMAGES_DIR / nombre_imagen
     if not img_path.is_file():
@@ -714,8 +775,9 @@ def _elem_sinoptico(elem: dict, context: dict, plantilla_dir: Path) -> str:
     hay_etiquetas_sensor = any(e.get("tipo") in ("sensor", "vector") for e in etiquetas)
     if hay_etiquetas_sensor:
         try:
-            from core.data_fetcher import fetch_temporal_data, fetch_umbrales_sensores  # noqa: PLC0415
+            from core.data_fetcher import fetch_temporal_data, fetch_umbrales_sensores, FetchDatosError  # noqa: PLC0415
             from utils.gis_client import _orm_server_to_config  # noqa: PLC0415
+            from utils.datos_cache import fetch_temporal_cached, fetch_umbrales_cached  # noqa: PLC0415
             import pandas as _pd  # noqa: PLC0415
             _orm_server = context.get("_server")
             if _orm_server is not None:
@@ -723,7 +785,7 @@ def _elem_sinoptico(elem: dict, context: dict, plantilla_dir: Path) -> str:
                 sensores_csv = ",".join(lista_sensores + _sensores_vector_extra)
                 fecha_ini    = context.get("fecha_inicio") or context.get("fecha_inicial") or ""
                 fecha_fin    = context.get("fecha_fin")    or context.get("fecha_final")    or ""
-                _result      = fetch_temporal_data(_server_cfg, sensores_csv, fecha_ini, fecha_fin)
+                _result      = fetch_temporal_cached(_server_cfg, sensores_csv, fecha_ini, fecha_fin, context)
                 historico    = _result.get("historico") or []
                 if historico:
                     _df_hist = _pd.DataFrame(historico)
@@ -743,16 +805,19 @@ def _elem_sinoptico(elem: dict, context: dict, plantilla_dir: Path) -> str:
                                 ultima_fecha_por_sensor[str(_sn)] = str(_grp["FECHA"].iloc[-1])
                             except (ValueError, TypeError, IndexError):
                                 ultima_fecha_por_sensor[str(_sn)] = ""
-                _df_umb = fetch_umbrales_sensores(_server_cfg, lista_sensores)
+                _df_umb = fetch_umbrales_cached(_server_cfg, lista_sensores, context)
                 if not _df_umb.empty and "NOM_SENSOR" in _df_umb.columns:
                     for _, _fila in _df_umb.iterrows():
                         umbrales_por_sensor[str(_fila["NOM_SENSOR"])] = _fila.to_dict()
             else:
-                logger.warning(
+                logger.debug(
                     "[HTML] _elem_sinoptico: etiquetas sensor activas pero "
                     "context['_server'] vacío; datos de sensor deshabilitados para elem=%s",
                     elem_id,
                 )
+        except FetchDatosError as exc:
+            _emit_log("DATOS_ERROR", elem_id=elem_id, sensores=",".join(lista_sensores + _sensores_vector_extra), error=str(exc))
+            logger.warning("[HTML] _elem_sinoptico: error de datos para elem=%s: %s", elem_id, exc)
         except Exception:
             logger.exception(
                 "[HTML] _elem_sinoptico: fallo obteniendo histórico/umbrales; "
@@ -1155,13 +1220,34 @@ def _elem_grafico(elem: dict, context: dict) -> str:
     figsize   = (w / 2.54, h / 2.54)           # cm → pulgadas (compatibilidad)
     elem_id   = elem.get("id") or ""
     params    = _resolve_params(dict(cfg.get("parametros") or {}), context, elem_id=elem_id)
-    # Inyectar sensor si no fue resuelto (plantilla omite "sensor":"$CURRENT" en
-    # parametros pero params_clasificacion lo declara como primario).
-    if not params.get("sensor") and (cfg.get("params_clasificacion") or {}).get("sensor"):
+    # ── Política de sensores: el mapeo explícito del wizard manda ─────────────
+    # Si el elemento tiene entrada "sensor" en mapeo_parametros[elem_id], su valor
+    # se respeta AUNQUE esté vacío: una columna deliberadamente en blanco debe
+    # producir un gráfico en blanco. La inyección desde el contexto global cubre
+    # solo plantillas que omiten "sensor":"$CURRENT" en parametros Y no tienen
+    # mapeo configurado (retrocompatibilidad).
+    _mapeo_elem: dict = (context.get("mapeo_parametros") or {}).get(elem_id) or {}
+    _tiene_mapeo_sensor: bool = "sensor" in _mapeo_elem
+    if (
+        not _tiene_mapeo_sensor
+        and not params.get("sensor")
+        and (cfg.get("params_clasificacion") or {}).get("sensor")
+    ):
         params["sensor"] = _ctx_lookup("sensor", context)
     if params.get("sensor"):
         params["sensor"] = _normalizar_lista_sensores(params["sensor"])
-    logger.warning(
+
+    # Cortocircuito: mapeo explícito a columna vacía → no se renderiza nada.
+    # Se evita también la consulta a BD, el cálculo de umbrales y Plotly.
+    if _tiene_mapeo_sensor and not params.get("sensor"):
+        logger.info(
+            "[HTML] _elem_grafico: elem=%s mapeado a '%s' sin sensores; se omite el gráfico",
+            elem_id, _mapeo_elem.get("sensor"),
+        )
+        _emit_log("GRAFICO_VACIO", elem_id=elem_id, columna=_mapeo_elem.get("sensor"))
+        return ""
+
+    logger.debug(
         "[HTML][DBG] _elem_grafico | script=%s elem=%s sensor=%r sensores_1_ctx=%r",
         script_name, elem_id, params.get("sensor"), context.get("sensores_1"),
     )
@@ -1169,9 +1255,12 @@ def _elem_grafico(elem: dict, context: dict) -> str:
     if _custom:
         # Filtrar: no sobrescribir tokens $CURRENT ya resueltos ni parámetros
         # primarios de contexto (sensor/fechas) que son dinámicos por diseño.
+        # Excluir también cadenas vacías: un campo dejado en blanco en el modal
+        # no debe pisar el valor de plantilla.
         _custom_clean = {
             k: v for k, v in _custom.items()
             if v is not None
+            and v != ""
             and not (isinstance(v, str) and v.startswith("$"))
             and k not in _DYNAMIC_CTX_PARAMS
         }
@@ -1251,6 +1340,33 @@ def _build_html_table_from_data(result: dict, w: float, h: float) -> str:
 
 
 _CUAD_TOKEN_RE = _re.compile(r"\{\{(\w+)\}\}")
+
+
+def _formatear_fecha_visual(raw: str, fmt_fecha: str) -> str:
+    """Reformatea una fecha ISO cruda al formato ``fmt_fecha`` para visualización.
+
+    Prueba varios formatos ISO habituales (con y sin fracción de segundo, con y
+    sin hora). Si ninguno parsea, devuelve ``raw`` sin modificar. Se usa solo
+    para render visual: el contexto sigue guardando la fecha ISO original que
+    otras funciones (p. ej. ``columna_incli_json``) consumen como clave.
+    """
+    if not raw or not fmt_fecha:
+        return raw
+    _FMT_PARSE = (
+        "%Y-%m-%d %H:%M:%S.%f",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M",
+        "%Y-%m-%d",
+        "%Y-%m-%dT%H:%M:%S.%f",
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%dT%H:%M",
+    )
+    for _fp in _FMT_PARSE:
+        try:
+            return _dt.strptime(raw.strip(), _fp).strftime(fmt_fecha)
+        except ValueError:
+            continue
+    return raw
 
 
 def _build_html_cuadricula(
@@ -1355,6 +1471,9 @@ def _build_html_cuadricula(
                 _tiene_contenido_ref = isinstance(c.get("contenido_ref"), dict)
                 if (_tiene_funcion or _tiene_contenido_ref) and chr_row is not None:
                     cell_text = str(chr_row.get(str(ci)) or c.get("contenido", ""))
+                    fmt_fecha = fmt.get("formato_fecha")
+                    if fmt_fecha and cell_text:
+                        cell_text = _formatear_fecha_visual(cell_text, fmt_fecha)
                 else:
                     cell_text = str(c.get("contenido", ""))
                 colspan_attr = f' colspan="{colspan}"' if colspan > 1 else ""
@@ -1384,18 +1503,7 @@ def _build_html_cuadricula(
                 raw = str(row_data.get(str(j), ""))
                 fmt_fecha = fmt.get("formato_fecha")
                 if fmt_fecha and raw:
-                    _FMT_PARSE = (
-                        "%Y-%m-%d %H:%M:%S.%f",
-                        "%Y-%m-%d %H:%M:%S",
-                        "%Y-%m-%d %H:%M",
-                        "%Y-%m-%d",
-                    )
-                    for _fp in _FMT_PARSE:
-                        try:
-                            raw = _dt.strptime(raw.strip(), _fp).strftime(fmt_fecha)
-                            break
-                        except ValueError:
-                            continue
+                    raw = _formatear_fecha_visual(raw, fmt_fecha)
             else:
                 # Columnas fijas: usar contenido como plantilla mustache
                 template = str(col.get("contenido") or "")
@@ -1582,6 +1690,9 @@ def _run_tabla_script(
         _emit_log("TABLA_OK", script=script_name, elem_id=elem_id,
                   n_rows=len(result.get("rows") or []))
         return result
+    if result is None:
+        _emit_log("TABLA_VACIA", script=script_name, elem_id=elem_id)
+        return None
     logger.warning("[HTML] Script de tabla '%s' devolvió %s (se espera dict)",
                    script_name, type(result).__name__)
     return None
@@ -1671,7 +1782,7 @@ def _eval_static_to_context(
         if col.get("context_key")
     }
     if injected:
-        logger.info(
+        logger.debug(
             "[HTML] _eval_static_to_context: inyectadas %d claves → %s",
             len(injected),
             {k: str(v)[:30] for k, v in injected.items()},
@@ -1712,6 +1823,8 @@ def _generate_rows_from_cells(
     """
     columnas: list[dict] = nivel_auto.get("columnas") or []
     rows: list[dict] = []
+    _n_cell_errors: int = 0
+    _n_cell_total: int = 0
 
     # ── Determinar lista de sensores a iterar ────────────────────────────────
     if columna_ancla < 0:
@@ -1746,6 +1859,7 @@ def _generate_rows_from_cells(
 
             if tipo_origen == "funcion":
                 func_name: str = origen.get("funcion") or ""
+                _n_cell_total += 1
                 try:
                     func_mod = _get_cell_fn(func_name)
                     raw_params: dict = origen.get("parametros") or {}
@@ -1759,6 +1873,7 @@ def _generate_rows_from_cells(
                         context=context,
                     )
                 except Exception as exc:
+                    _n_cell_errors += 1
                     logger.warning(
                         "[HTML] Error en función de celda '%s' (col %d): %s",
                         func_name, j, exc,
@@ -1786,6 +1901,14 @@ def _generate_rows_from_cells(
                 rows.append(expanded)
         else:
             rows.append(row_data)
+
+    if _n_cell_errors > 0:
+        _emit_log(
+            "TABLA_FUNCION_ERROR",
+            n_errores=_n_cell_errors,
+            n_evaluaciones=_n_cell_total,
+            n_sensores=len(sensores),
+        )
 
     return rows
 
@@ -1921,6 +2044,38 @@ def _generate_static_fn_row(
     return [row_data]
 
 
+def _elems_repetibles_overflow(
+    page_elems: dict,
+    geo_tabla: dict,
+) -> list[tuple[str, dict]]:
+    """Selecciona los elementos a repetir en las páginas de continuación.
+
+    Se repiten los elementos de cromo (rectángulo, línea, texto, imagen)
+    visibles que quedan fuera de la banda vertical ocupada por la tabla
+    desbordada: encabezado por encima y pie por debajo. Los elementos que
+    declaran un `grupo` explícito (en la raíz o en `metadata`) se repiten
+    siempre, sea cual sea su posición. Nunca se repiten gráficos, mapas ni
+    otras tablas: son costosos de regenerar y no forman parte del cromo.
+    """
+    _TIPOS_CROMO = ("rectangulo", "linea", "linea_horizontal", "texto", "imagen")
+    ty = float(geo_tabla.get("y", 0) or 0)
+    th = float(geo_tabla.get("alto", 0) or 0)
+    seleccion: list[tuple[str, dict]] = []
+    for ek, ed in (page_elems or {}).items():
+        if ed.get("tipo") not in _TIPOS_CROMO:
+            continue
+        if not (ed.get("metadata") or {}).get("visible", True):
+            continue
+        tiene_grupo = bool(ed.get("grupo") or (ed.get("metadata") or {}).get("grupo"))
+        g  = ed.get("geometria") or {}
+        ey = float(g.get("y", 0) or 0)
+        eh = float(g.get("alto", 0) or 0)
+        fuera_banda = (ey + eh) <= (ty + 0.01) or ey >= (ty + th - 0.01)
+        if tiene_grupo or fuera_banda:
+            seleccion.append((ek, ed))
+    return seleccion
+
+
 def _elem_tabla(elem: dict, context: dict) -> str:
     """Ejecuta el script de tabla y devuelve el fragmento HTML posicionado.
 
@@ -1948,8 +2103,15 @@ def _elem_tabla(elem: dict, context: dict) -> str:
         for ns in niveles_stat
         for c in (ns.get("columnas") or [])
     )
+    # Fichas estáticas editables: las celdas con `contenido_ref` también deben
+    # activar el render (leen su valor del contexto, inyectado desde la dispatch).
+    nivel_stat_has_contenido_ref = any(
+        isinstance(c.get("contenido_ref"), dict)
+        for ns in niveles_stat
+        for c in (ns.get("columnas") or [])
+    )
 
-    if not script_name and not nivel_auto and not nivel_stat_has_fns:
+    if not script_name and not nivel_auto and not nivel_stat_has_fns and not nivel_stat_has_contenido_ref:
         return ""
 
     elem_id = elem.get("id") or ""
@@ -2062,6 +2224,21 @@ def _elem_tabla(elem: dict, context: dict) -> str:
                             "[HTML] Celda-a-celda: datos cargados (%d registros históricos)",
                             len(fetched.get("historico") or []),
                         )
+                        _sol_tab = [
+                            s.strip() for s in
+                            _normalizar_lista_sensores(context.get(resolved_field) or "").split(",")
+                            if s.strip()
+                        ]
+                        _sin_tab = _detectar_sensores_sin_datos(
+                            _sol_tab, fetched.get("historico") or []
+                        )
+                        if _sin_tab:
+                            _emit_log("SENSOR_SIN_DATOS", elem_id=elem_id,
+                                      sensores=",".join(_sin_tab),
+                                      n_faltantes=len(_sin_tab),
+                                      n_solicitados=len(_sol_tab))
+                            logger.warning("[HTML] Sensores sin datos: %s (elem=%s)",
+                                           ",".join(_sin_tab), elem_id)
             # Inyectar delta_horas al contexto para que las funciones *_delta lo lean.
             # Se usa una clave con prefijo "_current_" para no contaminar otros
             # elementos del informe; se limpia tras renderizar la tabla.
@@ -2121,7 +2298,7 @@ def _elem_tabla(elem: dict, context: dict) -> str:
                         except (TypeError, ValueError):
                             return (1, 0.0)
                     result_rows = sorted(result_rows, key=_key_orden)
-                    logger.info(
+                    logger.debug(
                         "[HTML] tabla %s: filas ordenadas por col %d (ultimo_dato) DESC",
                         elem_id, col_ultimo,
                     )
@@ -2152,6 +2329,7 @@ def _elem_tabla(elem: dict, context: dict) -> str:
                     try:
                         from core.data_fetcher import fetch_umbrales_sensores  # noqa: PLC0415
                         from utils.gis_client import _orm_server_to_config  # noqa: PLC0415
+                        from utils.datos_cache import fetch_umbrales_cached  # noqa: PLC0415
                         from utils.alarma_sensor import evaluar_nivel_alarma  # noqa: PLC0415
                         from utils.alarma_palette import color_para_nivel    # noqa: PLC0415
 
@@ -2162,7 +2340,7 @@ def _elem_tabla(elem: dict, context: dict) -> str:
                                 str(rd.get("sensor") or rd.get(str(columna_ancla)) or "")
                                 for rd in result_rows
                             ]
-                            _df_umb_t = fetch_umbrales_sensores(_server_cfg_t, _sensores_t)
+                            _df_umb_t = fetch_umbrales_cached(_server_cfg_t, _sensores_t, context)
                             _umbrales_t: dict[str, dict] = {}
                             if not _df_umb_t.empty and "NOM_SENSOR" in _df_umb_t.columns:
                                 for _, _fila_t in _df_umb_t.iterrows():
@@ -2177,7 +2355,7 @@ def _elem_tabla(elem: dict, context: dict) -> str:
                                 _nivel_t = evaluar_nivel_alarma(_last_v, _umbrales_t.get(_sn))
                                 colores_alarma_tabla[_sn] = color_para_nivel(_nivel_t, paleta_alarma_tabla)
 
-                            logger.info(
+                            logger.debug(
                                 "[HTML] tabla %s: alarma calculada para %d sensores",
                                 elem_id, len(colores_alarma_tabla),
                             )
@@ -2201,22 +2379,25 @@ def _elem_tabla(elem: dict, context: dict) -> str:
             avail_h       = h - static_h
             n_rows        = len(result_rows)
 
-            if avail_h > 0 and default_row_h > 0 and n_rows * default_row_h > avail_h:
+            if (
+                avail_h > 0
+                and default_row_h > 0
+                and _alto_total_tabla_cm(n_rows, default_row_h, static_h) > h
+            ):
                 if overflow_mode == "paginar":
                     # Dividir: primera página recibe lo que cabe; el resto se encola
                     # para páginas de continuación generadas por _build_html.
-                    max_rows_page1 = max(1, int(avail_h / default_row_h) - 1)
+                    max_rows_page1 = max(
+                        1,
+                        int((avail_h - 3 * _PX_CM) / (default_row_h + _PX_CM)),
+                    )
                     rows_remaining = result_rows[max_rows_page1:]
                     result_rows    = result_rows[:max_rows_page1]
                     if rows_remaining:
                         # Recopilar elementos con "grupo" definido que deben repetirse
                         # en las páginas de continuación (encabezado, pie, etc.).
                         _page_elems = context.get("_current_page_elementos") or {}
-                        _repeat_elems = [
-                            (ek, ed) for ek, ed in _page_elems.items()
-                            if (ed.get("grupo") or {}).get("nombre")
-                            and (ed.get("metadata") or {}).get("visible", True)
-                        ]
+                        _repeat_elems = _elems_repetibles_overflow(_page_elems, geo)
                         ovf_q = context.setdefault("_tabla_overflow_queue", [])
                         ovf_q.append({
                             "elem_id":             elem_id,
@@ -2237,17 +2418,26 @@ def _elem_tabla(elem: dict, context: dict) -> str:
                             len(result_rows), len(rows_remaining),
                         )
                 else:
-                    # Modo "truncar" (default): reducir fuente/alto; si sigue sin caber
-                    # cortar filas y añadir indicador "… (+N filas)".
+                    # Modo "truncar" (default): reducir alto de fila y fuente.
+                    # Se descuenta primero el coste de bordes (ver
+                    # _alto_total_tabla_cm) para que el reparto sea exacto y
+                    # ninguna fila quede fuera del contenedor.
                     _MIN_ROW_H = 0.25
                     _MIN_FONT  = 6.0
-                    adjusted_h    = avail_h / n_rows
-                    ratio         = adjusted_h / default_row_h
-                    adjusted_font = max(_MIN_FONT, round(default_font * ratio, 1))
-                    adjusted_h    = max(_MIN_ROW_H, adjusted_h)
+                    avail_efectiva = avail_h - (n_rows + 3) * _PX_CM
+                    adjusted_h     = avail_efectiva / n_rows if n_rows else default_row_h
+                    ratio          = adjusted_h / default_row_h
+                    adjusted_font  = max(_MIN_FONT, round(default_font * ratio, 1))
+                    adjusted_h     = max(_MIN_ROW_H, adjusted_h)
 
-                    if n_rows * _MIN_ROW_H > avail_h:
-                        max_rows     = max(1, int(avail_h / _MIN_ROW_H))
+                    # Salvaguarda: si ni al mínimo caben todas, se recorta y se
+                    # deja constancia visible. Nunca debe desaparecer una fila
+                    # en silencio.
+                    if _alto_total_tabla_cm(n_rows, adjusted_h, static_h) > h:
+                        max_rows = max(
+                            1,
+                            int((h - static_h - 3 * _PX_CM) / (adjusted_h + _PX_CM)),
+                        )
                         overflow_cnt = n_rows - (max_rows - 1)
                         result_rows  = result_rows[: max_rows - 1]
                         n_cols       = len(nivel_auto.get("columnas") or [])
@@ -2255,14 +2445,20 @@ def _elem_tabla(elem: dict, context: dict) -> str:
                         overflow_row[str(max(0, columna_ancla))] = f"… (+{overflow_cnt} filas)"
                         overflow_row["sensor"] = ""
                         result_rows.append(overflow_row)
-                        adjusted_h    = _MIN_ROW_H
                         adjusted_font = _MIN_FONT
+                        logger.warning(
+                            "[HTML] tabla %s: %d filas no caben ni al mínimo; se "
+                            "recortan %d y se añade indicador",
+                            elem_id, n_rows, overflow_cnt,
+                        )
 
                     override_row_h = adjusted_h
                     override_font  = adjusted_font
                     logger.info(
-                        "[HTML] Auto-fit truncar: %d filas → row_h=%.3fcm font=%.1fpt avail=%.2fcm",
-                        n_rows, adjusted_h, adjusted_font, avail_h,
+                        "[HTML] Auto-fit truncar: %d filas → row_h=%.3fcm font=%.1fpt "
+                        "alto_total=%.3fcm caja=%.3fcm",
+                        len(result_rows), adjusted_h, adjusted_font,
+                        _alto_total_tabla_cm(len(result_rows), adjusted_h, static_h), h,
                     )
 
         tabla_html = _build_html_cuadricula(
@@ -2278,21 +2474,47 @@ def _elem_tabla(elem: dict, context: dict) -> str:
         # Limpieza: el delta_horas inyectado solo aplica a esta tabla.
         context.pop("_current_delta_horas", None)
     else:
-        # ── MODO FILA(S) ESTÁTICA(S) CON FUNCIONES ───────────────────────────
+        # ── MODO FILA(S) ESTÁTICA(S): funciones y/o contenido_ref ───────────
         logger.warning(
             "[DEBUG-STATIC-FN] elem_id=%s: %d nivel(es) estático(s) detectados",
             elem_id, len(niveles_stat),
         )
-        # Use 3 placeholder rows for a single level (matches previous behaviour);
-        # 1 row per level when there are multiple levels (each level is a header row).
+        # Volcar valores editados en la dispatch (custom_chart_settings) al
+        # contexto para que _ctx_lookup los encuentre al resolver contenido_ref.
+        # Espejo del bloque de la rama nivel_auto. Tokens $... y None se omiten.
+        _elem_custom = (context.get("custom_chart_settings") or {}).get(elem_id) or {}
+        for _ck, _cv in _elem_custom.items():
+            if _cv is None:
+                continue
+            if isinstance(_cv, str) and _cv.startswith("$"):
+                continue
+            context[_ck] = _cv
         n_filas_mock = 3 if len(niveles_stat) == 1 else 1
         level_tables: list[str] = []
         for ns in niveles_stat:
             if context.get("is_maquetacion"):
                 ns_rows = _generate_placeholder_rows(ns, 0, n_filas=n_filas_mock)
+                ns_render = ns
             else:
                 ns_rows = _generate_static_fn_row(ns, context)
-            level_tables.append(_build_html_cuadricula(None, ns, ns_rows, wrap=False))
+                # Resolver contenido_ref: _build_html_cuadricula lee col["contenido"]
+                # para celdas fijas, no row_data. Construir copia superficial de ns
+                # con el contenido actualizado para que el renderer lo encuentre.
+                _patched_cols: list[dict] = []
+                for _ci, _col in enumerate(ns.get("columnas") or []):
+                    _cref = _col.get("contenido_ref")
+                    if isinstance(_cref, dict) and _cref.get("ref") == "contexto":
+                        _clave = _cref.get("clave")
+                        _val = _ctx_lookup(_clave, context) if _clave else None
+                        if _val is None or (isinstance(_val, str) and _val.startswith("$")):
+                            _val = _cref.get("valor_plantilla")
+                        if _val is not None:
+                            _col = dict(_col)  # shallow copy — only change contenido
+                            _col["contenido"] = str(_val)
+                    _patched_cols.append(_col)
+                ns_render = dict(ns)
+                ns_render["columnas"] = _patched_cols
+            level_tables.append(_build_html_cuadricula(None, ns_render, ns_rows, wrap=False))
         tabla_html = (
             '<div style="width:100%;height:100%;overflow:auto;font-family:Arial,sans-serif;">'
             '<div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">'
@@ -2319,6 +2541,181 @@ def _mapa_placeholder(container_style: str, mensaje: str) -> str:
     return f'<div style="{style}">🗺 {mensaje}</div>'
 
 
+def _color_texto_contraste(hex_color: str) -> str:
+    """Devuelve blanco u oscuro según la luminancia relativa del color de fondo.
+
+    Usa la fórmula W3C (WCAG 2.1) para elegir el color de texto con mayor
+    contraste sobre el fondo dado.  Acepta '#RRGGBB' con o sin '#', mayúsculas
+    o minúsculas.  Ante cualquier error de parseo devuelve '#ffffff'.
+    """
+    try:
+        h = hex_color.lstrip("#")
+        r, g, b = int(h[0:2], 16) / 255.0, int(h[2:4], 16) / 255.0, int(h[4:6], 16) / 255.0
+
+        def _lin(c: float) -> float:
+            return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+        lum = 0.2126 * _lin(r) + 0.7152 * _lin(g) + 0.0722 * _lin(b)
+        return "#ffffff" if lum < 0.45 else "#1e293b"
+    except Exception:  # noqa: BLE001
+        logger.debug("[HTML] _color_texto_contraste: no se pudo parsear '%s'", hex_color)
+        return "#ffffff"
+
+
+def _mapa_overlay_html(geom: dict) -> str:
+    """Genera el HTML del overlay vectorial de etiquetas y conectores de Folium.
+
+    Las coordenadas en *geom* son container points (píxeles CSS del viewport
+    de captura).  Se expresan como porcentajes del contenedor para que el
+    overlay se escale con la imagen independientemente de su tamaño final.
+
+    Devuelve cadena vacía si *geom* es falsy o carece de etiquetas.
+    """
+    if not geom:
+        return ""
+    etiquetas = geom.get("etiquetas") or []
+    if not etiquetas:
+        return ""
+    try:
+        vpW = float(geom.get("vpW") or 1)
+        vpH = float(geom.get("vpH") or 1)
+        conector = geom.get("conector") or {}
+        weight  = float(conector.get("weight", 1))
+        opacity = float(conector.get("opacity", 0.55))
+        dashed  = bool(conector.get("dashed", False))
+
+        # SVG de conectores (primero, para que queden por debajo de las etiquetas)
+        lines_html = []
+        for e in etiquetas:
+            try:
+                px = float(e["px"]); py = float(e["py"])
+                ax = float(e["ax"]); ay = float(e["ay"])
+                color = e.get("color") or "#475569"
+            except (KeyError, TypeError, ValueError):
+                logger.warning("[HTML] _mapa_overlay_html: etiqueta sin coords de conector, omitida")
+                continue
+            dash_attr = ' stroke-dasharray="3,3"' if dashed else ""
+            lines_html.append(
+                f'<line x1="{px:.4f}" y1="{py:.4f}" x2="{ax:.4f}" y2="{ay:.4f}"'
+                f' stroke="{color}" stroke-width="{weight}" stroke-opacity="{opacity}"'
+                f' stroke-linecap="round"{dash_attr}/>'
+            )
+
+        svg = (
+            f'<svg viewBox="0 0 {vpW:.4f} {vpH:.4f}" preserveAspectRatio="none"'
+            f' style="position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;">'
+            + "".join(lines_html)
+            + "</svg>"
+        )
+
+        # Divs de etiquetas
+        divs_html = []
+        for e in etiquetas:
+            try:
+                cx = float(e["cx"]); cy = float(e["cy"])
+            except (KeyError, TypeError, ValueError):
+                logger.warning("[HTML] _mapa_overlay_html: etiqueta sin cx/cy, omitida")
+                continue
+            css  = e.get("css", "")
+            html = e.get("html", "")
+            pct_x = cx / vpW * 100.0
+            pct_y = cy / vpH * 100.0
+            divs_html.append(
+                f'<div style="position:absolute;left:{pct_x:.4f}%;top:{pct_y:.4f}%;'
+                f'transform:translate(-50%,-50%);{css}">{html}</div>'
+            )
+
+        return (
+            '<div style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;">'
+            + svg
+            + "".join(divs_html)
+            + "</div>"
+        )
+    except Exception:  # noqa: BLE001
+        logger.exception("[HTML] _mapa_overlay_html: fallo generando overlay vectorial")
+        return ""
+
+
+def _seleccionar_valor_etiqueta(
+    key: str,
+    ultimos_valores: dict,
+    ultimos_valores_funcion: dict,
+    metodo_velocidad_mapa: str | None,
+) -> float | None:
+    """Valor a mostrar en la etiqueta: función (si activa y no None) con fallback a bruto."""
+    if metodo_velocidad_mapa and key in ultimos_valores_funcion:
+        fn_val = ultimos_valores_funcion.get(key)
+        if fn_val is not None:
+            return fn_val
+    return ultimos_valores.get(key)
+
+
+def _construir_html_casilla(
+    indice: str,
+    color_sensor: str,
+    color_texto: str,
+    valor_display: float | None,
+    color_valor_css: str,
+    mostrar_valor: bool,
+) -> str:
+    """HTML de etiqueta en modo casilla: índice en box coloreado + valor como span."""
+    casilla = (
+        f'<span style="display:inline-block;background:{color_sensor};'
+        f'color:{color_texto};font-weight:700;padding:0 4px;border-radius:2px;">'
+        f'{indice}</span>'
+    )
+    if mostrar_valor and valor_display is not None:
+        return casilla + (
+            f'<span style="padding-left:5px;{color_valor_css}">{valor_display:+.2f}</span>'
+        )
+    return casilla
+
+
+def _calcular_textos_etiqueta_mapa(
+    nom_sensores: list,
+    ultimos_valores: dict,
+    ultimos_valores_funcion: dict,
+    metodo_velocidad_mapa: str | None,
+    mostrar_valor_etiqueta: bool,
+    mostrar_indice_etiqueta: bool = False,
+    indices_sensor: dict | None = None,
+    ancho_idx: int = 1,
+) -> dict[str, str]:
+    """Construye textos_etiqueta para cada sensor en el mapa.
+
+    Lógica de selección del valor mostrado (solo cuando mostrar_valor_etiqueta=True):
+      1. metodo activo + sensor en funcion dict → usa valor calculado por la función.
+      2. valor función es None (serie vacía, datos insuficientes) → fallback a bruto.
+      3. bruto también es None (sin datos) → muestra solo el prefijo (nombre/índice).
+
+    Separada de _elem_mapa_folium para ser testeable sin depender de folium/pyproj.
+    """
+    _indices = indices_sensor or {}
+    textos: dict[str, str] = {}
+    for _nom in nom_sensores:
+        _key = str(_nom)
+        _last = ultimos_valores.get(_key)
+        if mostrar_indice_etiqueta and _key in _indices:
+            try:
+                from utils.sensor_clave import formatear_indice  # noqa: PLC0415
+                _prefijo = formatear_indice(_indices[_key], ancho_idx)
+            except Exception:
+                _prefijo = str(_nom)
+        else:
+            _prefijo = str(_nom)
+        if mostrar_valor_etiqueta:
+            _last_display = _seleccionar_valor_etiqueta(
+                _key, ultimos_valores, ultimos_valores_funcion, metodo_velocidad_mapa
+            )
+            if _last_display is not None:
+                textos[_key] = f"{_prefijo}  {_last_display:+.2f}"
+            else:
+                textos[_key] = _prefijo
+        else:
+            textos[_key] = _prefijo
+    return textos
+
+
 def _elem_mapa_folium(
     elem: dict,
     context: dict,
@@ -2331,15 +2728,17 @@ def _elem_mapa_folium(
     """Genera imagen PNG de un mapa Folium via Playwright screenshot.
 
     Transforma coordenadas EPSG:25831 → EPSG:4326 y renderiza un mapa
-    cartográfico con marcadores de sensores. Devuelve placeholder si
-    Folium, pyproj o Playwright no están disponibles.
+    cartográfico con marcadores de sensores.
+
+    Raises on any failure — el caller (_elem_mapa) es responsable de
+    emitir el hito de cierre y devolver el placeholder.
     """
     try:
         import folium  # noqa: PLC0415
         from pyproj import Transformer  # noqa: PLC0415
     except ImportError:
         logger.warning("[HTML] _elem_mapa_folium: folium/pyproj no instalados")
-        return _mapa_placeholder(container_style, "folium/pyproj no instalados")
+        raise
 
     mapa_cfg    = mapa_cfg_override if mapa_cfg_override is not None else (elem.get("mapa_config") or {})
     folium_cfg  = mapa_cfg.get("folium") or {}
@@ -2353,25 +2752,42 @@ def _elem_mapa_folium(
         anticolision_raw is True
         or str(anticolision_raw).lower() == "true"
     )
-    escala_imagen = int(folium_cfg.get("escala_imagen", 1))
-    escala_imagen = max(1, min(3, escala_imagen))
+    def _cfg_int(val, default: int) -> int:
+        """Coerce a folium config value to int (handles bool strings from stale saves)."""
+        if isinstance(val, bool):
+            return int(val)
+        try:
+            return int(val)
+        except (TypeError, ValueError):
+            logger.warning("[HTML] _elem_mapa_folium: valor no entero %r ignorado, usando %d", val, default)
+            return default
+
+    escala_imagen = max(1, min(3, _cfg_int(folium_cfg.get("escala_imagen", 1), 1)))
+    formato_imagen = str(folium_cfg.get("formato_imagen") or "png").strip().lower()
+    if formato_imagen not in ("png", "jpeg"):
+        formato_imagen = "png"
+    calidad_jpeg = max(40, min(95, _cfg_int(folium_cfg.get("calidad_jpeg", 85) or 85, 85)))
     grosor_leader   = float(folium_cfg.get("grosor_leader", 2.0))
     opacidad_leader = float(folium_cfg.get("opacidad_leader", 0.75))
     leader_dashed   = bool(folium_cfg.get("leader_dashed", False))
     opacidad_fondo  = float(folium_cfg.get("opacidad_fondo", 1.0))
     debug_cuadricula = bool(folium_cfg.get("debug_cuadricula", False))
-    radio_marcador = int(folium_cfg.get("radio_marcador", 4))  # px base del CircleMarker
-    w_px_int = int(round(ancho * _CM_TO_PX * escala_imagen))
-    h_px_int = int(round(alto  * _CM_TO_PX * escala_imagen))
-    dist_min_marcador = int(folium_cfg.get("dist_min_marcador", 50))
-    dist_min_marcador = max(20, min(200, dist_min_marcador))
-    dist_base_min = int(folium_cfg.get("dist_base_min", 60))
-    dist_base_min = max(30, min(250, dist_base_min))
-    margen_marker = int(folium_cfg.get("margen_marker", 20))
-    margen_marker = max(8, min(80, margen_marker))
+    radio_marcador = _cfg_int(folium_cfg.get("radio_marcador", 4), 4)
+    etiquetas_vectoriales = bool(folium_cfg.get("etiquetas_vectoriales", False))
+    # Con etiquetas vectoriales el viewport NO se multiplica por escala_imagen:
+    # asi los px del mapa equivalen 1:1 a los px del informe y el overlay encaja.
+    # escala_imagen actua solo como device_scale_factor (resolucion real del raster).
+    _escala_geom = 1 if etiquetas_vectoriales else escala_imagen
+    w_px_int = int(round(ancho * _CM_TO_PX * _escala_geom))
+    h_px_int = int(round(alto  * _CM_TO_PX * _escala_geom))
+    dist_min_marcador = max(20, min(200, _cfg_int(folium_cfg.get("dist_min_marcador", 50), 50)))
+    dist_base_min = max(30, min(250, _cfg_int(folium_cfg.get("dist_base_min", 60), 60)))
+    margen_marker = max(8, min(80, _cfg_int(folium_cfg.get("margen_marker", 20), 20)))
 
     # ── Flags opcionales: etiqueta extendida y color marcador por alarma ──────
     mostrar_valor_etiqueta = bool(folium_cfg.get("mostrar_valor_etiqueta", False))
+    mostrar_indice_etiqueta = bool(folium_cfg.get("mostrar_indice_etiqueta", False))
+    indice_en_casilla = bool(folium_cfg.get("indice_en_casilla", False))
     color_marcador_alarma  = bool(folium_cfg.get("color_marcador_por_alarma", True))
     paleta_alarma          = str(folium_cfg.get("paleta_alarma") or "semaforo")
     color_valor_por_alarma = bool(folium_cfg.get("color_valor_por_alarma", True))
@@ -2380,6 +2796,11 @@ def _elem_mapa_folium(
         transformer = Transformer.from_crs("EPSG:25831", "EPSG:4326", always_xy=True)
         lons, lats = transformer.transform(df["X"].tolist(), df["Y"].tolist())
         nom_sensores = df["NOM_SENSOR"].tolist()
+
+        # Params de función guardados en custom_chart_settings[elem_id]
+        _elem_id_mapa = elem.get("id") or ""
+        _funcion_params_mapa = (context.get("custom_chart_settings") or {}).get(_elem_id_mapa, {})
+        metodo_velocidad_mapa = _funcion_params_mapa.get("metodo_velocidad") or None
 
         # Bounds con padding proporcional al rango de coordenadas
         lat_pad = zoom_padding * 0.000009   # ~1 m en lat ≈ 1e-5 grados
@@ -2394,6 +2815,8 @@ def _elem_mapa_folium(
             control_scale=False,
             zoom_control=False,
             attributionControl=False,
+            zoomSnap=0,
+            zoomDelta=0.25,
         )
         m.fit_bounds([[lat_min, lon_min], [lat_max, lon_max]])
 
@@ -2425,12 +2848,15 @@ def _elem_mapa_folium(
 
         # ── Fetch opcional de último valor + umbrales para semáforo de alarma ─────
         ultimos_valores: dict[str, float | None] = {}
+        ultimos_valores_funcion: dict[str, float | None] = {}
         umbrales_por_sensor: dict[str, dict] = {}
 
-        if mostrar_valor_etiqueta or color_marcador_alarma or color_valor_por_alarma:
+        _historico_mapa: list[dict] = []
+        if mostrar_valor_etiqueta or color_marcador_alarma or color_valor_por_alarma or mostrar_indice_etiqueta or metodo_velocidad_mapa:
             try:
                 from core.data_fetcher import fetch_temporal_data, fetch_umbrales_sensores  # noqa: PLC0415
                 from utils.gis_client import _orm_server_to_config  # noqa: PLC0415
+                from utils.datos_cache import fetch_temporal_cached, fetch_umbrales_cached  # noqa: PLC0415
                 _orm_server = context.get("_server")
                 if _orm_server is not None:
                     _server_cfg = _orm_server_to_config(_orm_server)
@@ -2440,8 +2866,23 @@ def _elem_mapa_folium(
                     sensores_csv = ",".join(_sensores_lista)
                     fecha_ini = context.get("fecha_inicio") or context.get("fecha_inicial") or ""
                     fecha_fin = context.get("fecha_fin")    or context.get("fecha_final")    or ""
-                    _result = fetch_temporal_data(_server_cfg, sensores_csv, fecha_ini, fecha_fin)
+
+                    # Margen de datos para funciones de serie (mismo criterio que gráficos):
+                    # explicit margen_datos_dias > 0, o auto = 2 × ventana_dias.
+                    if metodo_velocidad_mapa:
+                        try:
+                            _md_val = float(_funcion_params_mapa.get("margen_datos_dias") or 0)
+                            _margen_fn = (
+                                _md_val if _md_val > 0
+                                else 2.0 * max(1.0, float(_funcion_params_mapa.get("ventana_dias") or 3))
+                            )
+                        except (TypeError, ValueError):
+                            _margen_fn = 6.0
+                        fecha_ini = _restar_dias_fecha(fecha_ini, _margen_fn)
+
+                    _result = fetch_temporal_cached(_server_cfg, sensores_csv, fecha_ini, fecha_fin, context)
                     _historico = _result.get("historico") or []
+                    _historico_mapa = _historico
                     import pandas as _pd  # noqa: PLC0415
                     if _historico:
                         _df_hist = _pd.DataFrame(_historico)
@@ -2452,9 +2893,28 @@ def _elem_mapa_folium(
                                 except (ValueError, TypeError, IndexError):
                                     ultimos_valores[str(_sn)] = None
 
+                    # ── Serie de función por sensor (si metodo_velocidad_mapa activo) ──
+                    if metodo_velocidad_mapa and _historico:
+                        try:
+                            from utils.serie_function_registry import get_serie_function, aplicar_defaults  # noqa: PLC0415
+                            _fn_mod = get_serie_function(metodo_velocidad_mapa)
+                            _fn_params = aplicar_defaults(metodo_velocidad_mapa, _funcion_params_mapa)
+                            _fecha_ref = context.get("fecha_fin") or context.get("fecha_final") or ""
+                            for _sn_fn in _sensores_lista:
+                                _serie_fn = _fn_mod.serie(_historico, str(_sn_fn), _fecha_ref, _fn_params)
+                                ultimos_valores_funcion[str(_sn_fn)] = (
+                                    float(_serie_fn[-1][1]) if _serie_fn else None
+                                )
+                        except Exception:
+                            logger.exception(
+                                "[HTML] _elem_mapa_folium: error calculando función '%s'; "
+                                "se usa valor bruto como fallback",
+                                metodo_velocidad_mapa,
+                            )
+
                     # Umbrales (si va a colorear marcador o el valor de la etiqueta)
                     if color_marcador_alarma or color_valor_por_alarma:
-                        _df_umb = fetch_umbrales_sensores(_server_cfg, _sensores_lista)
+                        _df_umb = fetch_umbrales_cached(_server_cfg, _sensores_lista, context)
                         if not _df_umb.empty and "NOM_SENSOR" in _df_umb.columns:
                             for _, _fila in _df_umb.iterrows():
                                 umbrales_por_sensor[str(_fila["NOM_SENSOR"])] = _fila.to_dict()
@@ -2479,15 +2939,38 @@ def _elem_mapa_folium(
         niveles_alarma: dict[str, int] = {}
         colores_valor_alarma: dict[str, str | None] = {}
 
+        # Indices de sensor para la etiqueta: se calculan sobre el historico de
+        # desplazamiento bruto para que coincidan con los del grafico y la tabla.
+        indices_sensor: dict[str, int] = {}
+        _ancho_idx = 1
+        if mostrar_indice_etiqueta and _historico_mapa:
+            from utils.sensor_clave import (  # noqa: PLC0415
+                asignar_indices_sensores, ancho_indice, formatear_indice,
+            )
+            indices_sensor = asignar_indices_sensores(
+                _historico_mapa, [str(n) for n in nom_sensores]
+            )
+            _ancho_idx = ancho_indice(len(indices_sensor))
+            if not indices_sensor:
+                logger.warning(
+                    "[HTML] _elem_mapa_folium: mostrar_indice_etiqueta activo pero no se "
+                    "pudieron asignar indices; se usa el nombre del sensor"
+                )
+
+        textos_etiqueta = _calcular_textos_etiqueta_mapa(
+            nom_sensores,
+            ultimos_valores,
+            ultimos_valores_funcion,
+            metodo_velocidad_mapa,
+            mostrar_valor_etiqueta,
+            mostrar_indice_etiqueta,
+            indices_sensor,
+            _ancho_idx,
+        )
+
         for _nom in nom_sensores:
             _key = str(_nom)
             _last = ultimos_valores.get(_key)
-
-            # Texto de etiqueta: nombre [+ valor con 2 decimales si flag activo]
-            if mostrar_valor_etiqueta and _last is not None:
-                textos_etiqueta[_key] = f"{_nom}  {_last:+.2f}"
-            else:
-                textos_etiqueta[_key] = str(_nom)
 
             # Nivel de alarma y color de marcador
             if color_marcador_alarma:
@@ -2514,7 +2997,7 @@ def _elem_mapa_folium(
             _color_marker = colores_marcador.get(str(nom), "#16a34a")
             folium.CircleMarker(
                 location=[lat, lon],
-                radius=radio_marcador * escala_imagen,
+                radius=radio_marcador * _escala_geom,
                 color=_color_marker,
                 fill=True,
                 fill_color=_color_marker,
@@ -2526,12 +3009,25 @@ def _elem_mapa_folium(
         # Dos spans cuando color_valor_por_alarma está activo y hay valor: el
         # nombre hereda el color del div externo; el valor lo sobreescribe con
         # el color de alarma. Misma fuente/tamaño/peso → bbox JS sin cambios.
+        _usar_casilla = indice_en_casilla and mostrar_indice_etiqueta and bool(indices_sensor)
         etiquetas_html: dict[str, str] = {}
         for _nom in nom_sensores:
             _key = str(_nom)
             _color_v = colores_valor_alarma.get(_key)
             _texto = textos_etiqueta.get(_key, _key)
-            if _color_v and "  " in _texto:
+            if _usar_casilla and _key in indices_sensor:
+                _color_sensor_c = mapa_colores.get(_key, "#475569")
+                _color_texto_c = _color_texto_contraste(_color_sensor_c)
+                _indice_c = formatear_indice(indices_sensor[_key], _ancho_idx)
+                _val_display_c = _seleccionar_valor_etiqueta(
+                    _key, ultimos_valores, ultimos_valores_funcion, metodo_velocidad_mapa
+                )
+                _color_valor_css = f"color:{_color_v};" if _color_v else ""
+                etiquetas_html[_key] = _construir_html_casilla(
+                    _indice_c, _color_sensor_c, _color_texto_c,
+                    _val_display_c, _color_valor_css, mostrar_valor_etiqueta,
+                )
+            elif _color_v and "  " in _texto:
                 # Separa "nombre  valor" en dos partes (doble espacio = separador)
                 _nombre_parte, _valor_parte = _texto.split("  ", 1)
                 etiquetas_html[_key] = (
@@ -2564,7 +3060,8 @@ def _elem_mapa_folium(
                 f"\"weight\": {grosor_leader}, "
                 f"\"opacity\": {opacidad_leader}, "
                 f"\"dashed\": {str(leader_dashed).lower()}, "
-                f"\"gridDebug\": {str(debug_cuadricula).lower()}"
+                f"\"gridDebug\": {str(debug_cuadricula).lower()}, "
+                f"\"pastillaAncho\": {0 if _usar_casilla else 4}"
                 "};</script>"
             )
             m.get_root().html.add_child(folium.Element(config_leader_js))
@@ -2609,10 +3106,11 @@ def _elem_mapa_folium(
         logger.error("[HTML] _elem_mapa_folium: error construyendo mapa: %s", exc)
         return _mapa_placeholder(container_style, "Error construyendo mapa Folium")
 
+    _geom = None
     try:
         from playwright.sync_api import sync_playwright  # noqa: PLC0415
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+            browser = p.chromium.launch(headless=True, args=_PLAYWRIGHT_ARGS)
             try:
                 page = browser.new_page(
                     viewport={"width": w_px_int, "height": h_px_int},
@@ -2629,7 +3127,7 @@ def _elem_mapa_folium(
                 if usar_anticolision:
                     # Esperar a que el script JS de anticolisión termine y señalice con #__anticolision_done
                     try:
-                        page.wait_for_selector("#__anticolision_done", timeout=12000)
+                        page.wait_for_selector("#__anticolision_done", state="attached", timeout=12000)
                     except Exception:  # noqa: BLE001
                         logger.warning(
                             "[HTML] _elem_mapa_folium: timeout esperando anticolisión JS, "
@@ -2637,14 +3135,55 @@ def _elem_mapa_folium(
                         )
                     # Pequeña pausa extra para que Leaflet pinte los marcadores recién añadidos
                     page.wait_for_timeout(500)
+                    # Geometria de etiquetas exportada por el JS (container points).
+                    try:
+                        _geom = page.evaluate("() => window.__mktGeometria || null")
+                        if _geom:
+                            logger.info(
+                                "[HTML] _elem_mapa_folium: geometria JS OK — vp=%sx%s, etiquetas=%s",
+                                _geom.get("vpW"), _geom.get("vpH"),
+                                len(_geom.get("etiquetas") or []),
+                            )
+                        else:
+                            logger.warning(
+                                "[HTML] _elem_mapa_folium: window.__mktGeometria vacia o nula"
+                            )
+                    except Exception:  # noqa: BLE001
+                        logger.exception(
+                            "[HTML] _elem_mapa_folium: fallo leyendo geometria JS (no bloqueante)"
+                        )
+
+                    # Overlay vectorial: se ocultan etiquetas y conectores del raster
+                    # para repintarlos como HTML/SVG sobre la imagen en el informe.
+                    if etiquetas_vectoriales and _geom:
+                        try:
+                            page.add_style_tag(content=(
+                                ".leaflet-marker-pane,.leaflet-conectores-pane"
+                                "{display:none !important;}"
+                            ))
+                            page.wait_for_timeout(120)
+                            logger.info(
+                                "[HTML] _elem_mapa_folium: panes de etiqueta/conector ocultados "
+                                "para captura vectorial"
+                            )
+                        except Exception:  # noqa: BLE001
+                            logger.exception(
+                                "[HTML] _elem_mapa_folium: fallo ocultando panes; el raster "
+                                "conservara las etiquetas"
+                            )
                 else:
                     page.wait_for_timeout(1500)
-                png_bytes = page.screenshot(type="png", full_page=False)
+                if formato_imagen == "jpeg":
+                    png_bytes = page.screenshot(
+                        type="jpeg", quality=calidad_jpeg, full_page=False
+                    )
+                else:
+                    png_bytes = page.screenshot(type="png", full_page=False)
             finally:
                 browser.close()
     except Exception as exc:  # noqa: BLE001
-        logger.error("[HTML] _elem_mapa_folium: error Playwright: %s", exc)
-        return _mapa_placeholder(container_style, "Error renderizando mapa")
+        logger.error("[HTML] _elem_mapa_folium: %s", exc)
+        raise
 
     b64 = base64.b64encode(png_bytes).decode("ascii")
 
@@ -2658,9 +3197,21 @@ def _elem_mapa_folium(
     raw_ajuste = mapa_cfg.get("ajuste", "cover")
     ajuste     = raw_ajuste.get("valor", "cover") if isinstance(raw_ajuste, dict) else (raw_ajuste or "cover")
 
+    _mime_mapa = "image/jpeg" if formato_imagen == "jpeg" else "image/png"
+    if etiquetas_vectoriales and _geom:
+        # fill garantiza correspondencia 1:1 entre el viewport de captura y el marco,
+        # evitando el desfase de recorte que producen cover/contain.
+        _overlay = _mapa_overlay_html(_geom)
+        return (
+            f'<div style="{container_style}">'
+            f'<img src="data:{_mime_mapa};base64,{b64}" '
+            f'style="width:100%;height:100%;object-fit:fill;" />'
+            f'{_overlay}'
+            f'</div>'
+        )
     return (
         f'<div style="{container_style}">'
-        f'<img src="data:image/png;base64,{b64}" '
+        f'<img src="data:{_mime_mapa};base64,{b64}" '
         f'style="width:100%;height:100%;'
         f'object-fit:{ajuste};object-position:{obj_pos};" />'
         f'</div>'
@@ -2689,7 +3240,7 @@ def _elem_mapa(elem: dict, context: dict) -> str:
 
     # ── Overrides del wizard (mapa_config_overrides + custom_chart_settings) ────
     _gis_fields    = {"operacion", "obra", "sistema", "capas", "padding", "ancho_minimo"}
-    _folium_fields = {"tile_layer", "algoritmo_anticolision", "zoom_padding", "escala_imagen", "dist_min_marcador", "dist_base_min", "margen_marker", "palette", "mostrar_valor_etiqueta", "color_marcador_por_alarma", "paleta_alarma", "color_valor_por_alarma", "grosor_leader", "opacidad_leader", "leader_dashed", "opacidad_fondo", "debug_cuadricula"}
+    _folium_fields = {"tile_layer", "algoritmo_anticolision", "zoom_padding", "escala_imagen", "dist_min_marcador", "dist_base_min", "margen_marker", "palette", "mostrar_valor_etiqueta", "mostrar_indice_etiqueta", "color_marcador_por_alarma", "paleta_alarma", "color_valor_por_alarma", "grosor_leader", "opacidad_leader", "leader_dashed", "opacidad_fondo", "debug_cuadricula", "formato_imagen", "calidad_jpeg", "etiquetas_vectoriales", "indice_en_casilla"}
     _common_fields = {"posicion_imagen", "ajuste"}
     _overrides = {
         **(context.get("mapa_config_overrides") or {}).get(elem_id, {}),
@@ -2728,29 +3279,53 @@ def _elem_mapa(elem: dict, context: dict) -> str:
         f"border-radius:{border_radius}px;"
     )
 
+    # ── Sensores del elemento ─────────────────────────────────────────────────
+    # El wizard de dispatch expone `sensor` como parámetro PRIMARIO del mapa y
+    # guarda la columna elegida en context["mapeo_parametros"][elem_id]["sensor"].
+    # Cada mapa puede por tanto apuntar a una columna distinta (sensores_1,
+    # sensores_2, ...), igual que hacen los gráficos. `_resolve_params` con
+    # elem_id inyecta el valor aunque la plantilla no declare el parámetro.
+    # Cadena de fallback (retrocompatibilidad con plantillas anteriores):
+    #   mapeo por elemento → context["sensores_1"] → context["sensores"]
+    _mapeo_elem: dict = (context.get("mapeo_parametros") or {}).get(elem_id) or {}
+    _tiene_mapeo_sensor: bool = "sensor" in _mapeo_elem
+    _params_sensor = _resolve_params(
+        {"sensor": mapa_cfg.get("sensor") or "$CURRENT"},
+        context,
+        elem_id=elem_id,
+    )
+    _sensor_val = _params_sensor.get("sensor")
+    if not _sensor_val and not _tiene_mapeo_sensor:
+        _sensor_val = context.get("sensores_1") or context.get("sensores") or ""
+    if isinstance(_sensor_val, (list, tuple)):
+        _sensor_val = ",".join(str(s) for s in _sensor_val)
+    sensores = [
+        s for s in _normalizar_lista_sensores(_sensor_val).split(",") if s
+    ]
+
     # ── Diagnóstico inicial ───────────────────────────────────────────────────
     _emit_log(
         "MAPA_START", elem_id=elem_id,
-        sensores_raw=context.get("sensores_1") or context.get("sensores"),
+        n_sensores=len(sensores),
+        sensor_mapeado=(context.get("mapeo_parametros") or {}).get(elem_id, {}).get("sensor"),
         server_present=("_server" in context),
         server_type=type(context.get("_server")).__name__,
         server_id_en_context=context.get("server_id"),
-        mapa_cfg=mapa_cfg,
+        fuente=mapa_cfg.get("fuente"),
+        anticolision=bool((mapa_cfg.get("folium") or {}).get("algoritmo_anticolision", False)),
     )
 
-    # ── Sensores del contexto ─────────────────────────────────────────────────
-    sensores_raw = context.get("sensores_1") or context.get("sensores", [])
-    if isinstance(sensores_raw, str):
-        sensores_raw = [
-            s.strip()
-            for s in sensores_raw.replace("\n", ",").split(",")
-            if s.strip()
-        ]
-    sensores = list(sensores_raw)
-
     if not sensores:
+        if _tiene_mapeo_sensor:
+            logger.info(
+                "[HTML] _elem_mapa: elem=%s mapeado a '%s' sin sensores; se omite el mapa",
+                elem_id, _mapeo_elem.get("sensor"),
+            )
+            _emit_log("MAPA_VACIO", elem_id=elem_id, columna=_mapeo_elem.get("sensor"))
+            return ""
         _emit_log(
             "MAPA_ERROR", elem_id=elem_id, motivo="sin_sensores",
+            sensor_mapeado=(context.get("mapeo_parametros") or {}).get(elem_id, {}).get("sensor"),
             sensores_1=context.get("sensores_1"),
             sensores=context.get("sensores"),
         )
@@ -2805,7 +3380,20 @@ def _elem_mapa(elem: dict, context: dict) -> str:
     # ── Fuente del mapa ───────────────────────────────────────────────────────
     fuente = mapa_cfg.get("fuente", "gis")
     if fuente == "folium":
-        return _elem_mapa_folium(elem, context, df, container_style, ancho, alto, mapa_cfg_override=mapa_cfg)
+        try:
+            _html_folium = _elem_mapa_folium(
+                elem, context, df, container_style, ancho, alto,
+                mapa_cfg_override=mapa_cfg,
+            )
+            _emit_log("MAPA_OK", elem_id=elem_id, n_sensores=len(df))
+            return _html_folium
+        except Exception as exc:  # noqa: BLE001
+            _emit_log(
+                "MAPA_ERROR", elem_id=elem_id,
+                motivo="folium_error", error=str(exc),
+            )
+            logger.error("[HTML] _elem_mapa: error folium | elem=%s | %s", elem_id, exc)
+            return _mapa_placeholder(container_style, "Error renderizando mapa")
 
     # ── Rama GIS ─────────────────────────────────────────────────────────────
     def _unref(raw, default):
@@ -3053,10 +3641,12 @@ def _run_script(
     #     (inclinómetros, etc.) NO declaran "data" y no deben provocar una consulta
     #     SQL innecesaria aunque el contexto tenga server_id.
     param_names = list(inspect.signature(generate_fn).parameters.keys())
+    _n_filas: int = 0
     try:
         if param_names and param_names[0] == "data":
             # Estilo antiguo: pasar data dict como primer argumento
             data = _fetch_script_data(params, context)
+            _n_filas = len((data or {}).get("historico") or [])
             result = generate_fn(data, params)
         else:
             # Estilo moderno HTML: inyectar datos en params["data"] si hace falta.
@@ -3070,6 +3660,7 @@ def _run_script(
                     params = {**params, "data": ctx_data}
                 elif context.get("server_id"):
                     params = {**params, "data": _fetch_script_data(params, context)}
+            _n_filas = len((params.get("data") or {}).get("historico") or [])
 
             # Fetch condicional de umbrales (solo si el script lo declara y el usuario lo activó)
             _umbrales_origen = str(params.get("umbrales_origen") or "off").lower()
@@ -3077,13 +3668,14 @@ def _run_script(
                 try:
                     from core.data_fetcher import fetch_umbrales_sensores  # noqa: PLC0415
                     from utils.gis_client import _orm_server_to_config  # noqa: PLC0415
+                    from utils.datos_cache import fetch_umbrales_cached  # noqa: PLC0415
                     _sensor_param = str(params.get("sensor") or "").strip()
                     _sensores = [s.strip() for s in _sensor_param.split(",") if s.strip()]
                     if _sensores:
                         _orm_server = context.get("_server")
                         if _orm_server:
                             _server_cfg = _orm_server_to_config(_orm_server)
-                            _df_umb = fetch_umbrales_sensores(_server_cfg, _sensores)
+                            _df_umb = fetch_umbrales_cached(_server_cfg, _sensores, context)
                             data_dict = dict(params.get("data") or {})
                             data_dict.setdefault("umbrales", _df_umb.to_dict(orient="records"))
                             params = {**params, "data": data_dict}
@@ -3097,7 +3689,7 @@ def _run_script(
                         "Fallo al obtener umbrales para gráfico %s; se continúa sin umbrales", elem_id
                     )
 
-            logger.warning(
+            logger.debug(
                 "[HTML][DBG] _run_script pre-generate | script=%s elem_id=%s sensor=%r params_keys=%s",
                 script_name, elem_id,
                 params.get("sensor") or params.get("sensores_1") or params.get("sensores"),
@@ -3112,8 +3704,14 @@ def _run_script(
         return None
 
     if isinstance(result, str):
-        _emit_log("SCRIPT_OK", script=script_name, elem_id=elem_id, html_len=len(result))
+        if not result.strip():
+            _emit_log("SCRIPT_VACIO", script=script_name, elem_id=elem_id)
+        else:
+            _emit_log("SCRIPT_OK", script=script_name, elem_id=elem_id, html_len=len(result), n_filas=_n_filas)
         return result
+    if result is None:
+        _emit_log("SCRIPT_VACIO", script=script_name, elem_id=elem_id)
+        return None
     logger.warning("[HTML] Script '%s' devolvió %s (se espera str)", script_name, type(result).__name__)
     _emit_log("SCRIPT_ERROR", script=script_name, elem_id=elem_id,
               error=f"tipo inesperado: {type(result).__name__}")
@@ -3282,6 +3880,79 @@ def _normalizar_lista_sensores(raw: Any) -> str:
     return ",".join(t.strip() for t in tokens if t.strip())
 
 
+def _margen_datos_dias(params: dict) -> float:
+    """Días de calentamiento que la consulta debe traer antes de fecha_inicio.
+
+    Ciertos scripts (velocidad por media móvil o regresión) no pueden emitir sus
+    primeros puntos sin histórico anterior al inicio del informe. El margen se
+    aplica SOLO al rango de la consulta SQL; el recorte de lo que se pinta sigue
+    siendo responsabilidad del script.
+
+    Prioridad:
+      1. params["margen_datos_dias"] si es un número > 0 (declaración explícita).
+      2. Si media_movil_activa es verdadero: 2 x ventana_dias (la media móvil
+         necesita una ventana para el primer punto MA y otra para tener un punto
+         MA anterior con el que restar; la regresión necesita solo una, se toma
+         el caso peor).
+      3. 0.0 — sin margen, comportamiento idéntico al anterior.
+
+    Nunca lanza: cualquier valor no parseable degrada a 0.0.
+    """
+    try:
+        v = params.get("margen_datos_dias")
+        if v is not None:
+            f = float(v)
+            if f > 0:
+                return f
+    except (TypeError, ValueError):
+        pass
+
+    try:
+        activa_raw = params.get("media_movil_activa")
+        if isinstance(activa_raw, bool):
+            activa = activa_raw
+        elif isinstance(activa_raw, str):
+            activa = activa_raw.strip().lower() in ("true", "1", "si", "sí", "yes")
+        else:
+            activa = False
+        if activa:
+            try:
+                vd = float(params.get("ventana_dias"))  # type: ignore[arg-type]
+                ventana = vd if vd > 0 else 3.0
+            except (TypeError, ValueError):
+                ventana = 3.0
+            return 2.0 * ventana
+    except (TypeError, ValueError):
+        pass
+
+    return 0.0
+
+
+def _restar_dias_fecha(fecha: str, dias: float) -> str:
+    """Resta días a una fecha en texto conservando su formato original.
+
+    Devuelve la cadena original sin modificar si está vacía, si dias <= 0, o si
+    la fecha no coincide con ninguno de los formatos conocidos. Nunca lanza.
+    """
+    if not fecha or dias <= 0:
+        return fecha
+    _FORMATOS = (
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M",
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%dT%H:%M",
+        "%Y-%m-%d",
+    )
+    for fmt in _FORMATOS:
+        try:
+            dt = _dt.strptime(fecha, fmt)
+            return (dt - timedelta(days=dias)).strftime(fmt)
+        except ValueError:
+            continue
+    logger.debug("[HTML] _restar_dias_fecha: formato no reconocido para '%s'", fecha)
+    return fecha
+
+
 def _fetch_script_data(params: dict, context: dict) -> dict:
     """Obtiene el histórico de un servidor para scripts HTML que requieren datos reales.
 
@@ -3293,7 +3964,8 @@ def _fetch_script_data(params: dict, context: dict) -> dict:
     o si la consulta falla — el script de gráfico mostrará su propio mensaje de error.
     """
     from utils.gis_client import _orm_server_to_config  # noqa: PLC0415
-    from core.data_fetcher import fetch_temporal_data    # noqa: PLC0415
+    from core.data_fetcher import fetch_temporal_data, FetchDatosError  # noqa: PLC0415
+    from utils.datos_cache import fetch_temporal_cached  # noqa: PLC0415
 
     orm_server = context.get("_server")
     if orm_server is None:
@@ -3338,16 +4010,34 @@ def _fetch_script_data(params: dict, context: dict) -> dict:
             or context.get("fecha_final")
             or ""
         )
+        # Margen de calentamiento: amplía SOLO el rango de la consulta, nunca
+        # params["fecha_inicio"]. El script sigue recortando el pintado por su
+        # cuenta, así que el eje X del gráfico no cambia.
+        _margen_dias = _margen_datos_dias(params)
+        fecha_ini_query = _restar_dias_fecha(fecha_ini, _margen_dias)
         t0 = time.perf_counter()
-        result = fetch_temporal_data(server, sensores_raw, fecha_ini, fecha_fin)
+        result = fetch_temporal_cached(server, sensores_raw, fecha_ini_query, fecha_fin, context)
         elapsed = round(time.perf_counter() - t0, 3)
         n_filas = len(result.get("historico") or [])
-        logger.info("[HTML] Datos: %s | %d filas en %.3fs", server.nombre, n_filas, elapsed)
+        logger.debug("[HTML] Datos: %s | %d filas en %.3fs", server.nombre, n_filas, elapsed)
         _emit_log("DATA_FETCH", server=server.nombre, sensores=sensores_raw,
-                  filas=n_filas, tiempo_s=elapsed)
+                  filas=n_filas, tiempo_s=elapsed,
+                  fecha_ini=fecha_ini_query, fecha_fin=fecha_fin,
+                  margen_dias=_margen_dias)
+        _sol_sc = [s.strip() for s in sensores_raw.split(",") if s.strip()]
+        _sin_sc = _detectar_sensores_sin_datos(_sol_sc, result.get("historico") or [])
+        if _sin_sc:
+            _emit_log("SENSOR_SIN_DATOS", sensores=",".join(_sin_sc),
+                      n_faltantes=len(_sin_sc), n_solicitados=len(_sol_sc))
+            logger.warning("[HTML] _fetch_script_data: sensores sin datos: %s",
+                           ",".join(_sin_sc))
         return result
     except PermissionError:
         raise
+    except FetchDatosError as exc:
+        _emit_log("DATOS_ERROR", sensores=sensores_raw, error=str(exc))
+        logger.warning("[HTML] _fetch_script_data: error de datos: %s", exc)
+        return {}
     except Exception as exc:  # noqa: BLE001
         logger.warning("[HTML] _fetch_script_data: error obteniendo datos: %s", exc)
         return {}
@@ -3375,6 +4065,128 @@ def _get_plotly_js_tag() -> str:
 
 
 # ── Constructor del documento HTML ────────────────────────────────────────────
+
+# -- Avisos de busqueda dinamica de sensores ---------------------------------
+
+def _columna_sensores_de(elem: dict, context: dict) -> str | None:
+    """Devuelve la clave de contexto de la que este elemento lee sus sensores.
+
+    Funcion de SOLO INSPECCION: no resuelve ni altera nada. Replica la
+    precedencia que ya aplican _elem_grafico, _elem_tabla, _elem_mapa y
+    _elem_sinoptico, con el unico fin de localizar el aviso de busqueda que
+    corresponde a cada elemento.
+
+    Devuelve None si el elemento declara su propia lista literal (no lee del
+    contexto) o si su tipo no consume sensores.
+    """
+    tipo = elem.get("tipo")
+    elem_id = elem.get("id") or ""
+    mapeo: dict = (context.get("mapeo_parametros") or {}).get(elem_id) or {}
+
+    def _norm(clave):
+        # "sensores 1" -> "sensores_1", igual que hace _resolve_params.
+        if not isinstance(clave, str):
+            return None
+        limpia = clave.strip().replace(" ", "_")
+        return limpia or None
+
+    def _es_literal(valor) -> bool:
+        # Cadena que no empieza por "$": lista escrita a mano en la plantilla.
+        return (
+            isinstance(valor, str)
+            and bool(valor.strip())
+            and not valor.strip().startswith("$")
+        )
+
+    # Fallback global. None es ausencia; "" es un valor guardado valido (una
+    # busqueda que devolvio 0 sensores deja la columna en cadena vacia).
+    fallback = "sensores_1" if context.get("sensores_1") is not None else "sensores"
+
+    if tipo in ("grafico", "mapa"):
+        if tipo == "grafico":
+            propio = ((elem.get("configuracion") or {}).get("parametros") or {}).get("sensor")
+        else:
+            propio = (elem.get("mapa_config") or {}).get("sensor")
+        if _es_literal(propio):
+            return None
+        return _norm(mapeo.get("sensor")) or fallback
+
+    if tipo == "tabla":
+        # En modo cuadricula, un fuente_ancla literal GANA al mapeo; el mapeo
+        # solo entra si el token es $CURRENT. En modo script legacy no hay
+        # fuente_ancla y manda el mapeo.
+        fa = str((elem.get("cuadricula") or {}).get("fuente_ancla") or "")
+        if fa and not fa.startswith("$CURRENT"):
+            return _norm(fa) or fallback
+        return _norm(mapeo.get("sensor")) or fallback
+
+    if tipo == "sinoptico":
+        # El sinoptico mapea con la clave "sensores", no "sensor".
+        propio = (elem.get("sinoptico_config") or {}).get("sensores")
+        if _es_literal(propio):
+            return None
+        return _norm(mapeo.get("sensores")) or fallback
+
+    return None
+
+
+def _elem_error_sensores(elem: dict, mensaje: str) -> str:
+    """Caja que sustituye al elemento cuando su busqueda fallo o vino vacia."""
+    geo = elem.get("geometria") or {}
+    x, y = float(geo.get("x", 0)), float(geo.get("y", 0))
+    w, h = float(geo.get("ancho", 15)), float(geo.get("alto", 8))
+    texto = _html_std.escape(str(mensaje or ""))
+    return (
+        f'<div style="position:absolute;left:{x}cm;top:{y}cm;'
+        f'width:{w}cm;height:{h}cm;box-sizing:border-box;'
+        f'border:1.5pt solid #dc2626;border-radius:3pt;background:#fef2f2;'
+        f'display:flex;align-items:center;justify-content:center;'
+        f'text-align:center;padding:0.3cm;font-family:Arial,sans-serif;'
+        f'font-size:9pt;color:#991b1b;">&#9888; {texto}</div>'
+    )
+
+
+def _overlay_aviso_sensores(html: str, elem: dict, mensaje: str) -> str:
+    """Anade una marca de agua diagonal sobre el HTML ya generado del elemento.
+
+    Devuelve el HTML original mas un div HERMANO con la misma geometria. No se
+    envuelve el original porque ya viene con position:absolute y coordenadas en
+    cm: un contenedor absoluto adicional lo desplazaria.
+
+    El texto se reparte en varias lineas dentro de un ancho maximo derivado de
+    la geometria: con la rotacion de -20 grados el limitante suele ser el alto
+    del elemento, no su ancho. Sin ese limite el texto rotado desborda el
+    contenedor y overflow:hidden lo recorta por ambos extremos.
+    """
+    import math as _m  # noqa: PLC0415
+
+    geo = elem.get("geometria") or {}
+    x, y = float(geo.get("x", 0)), float(geo.get("y", 0))
+    w, h = float(geo.get("ancho", 15)), float(geo.get("alto", 8))
+
+    # Tope duro de longitud: red de seguridad ante mensajes de excepcion largos.
+    bruto = str(mensaje or "")
+    if len(bruto) > 120:
+        bruto = bruto[:117].rstrip() + "..."
+    texto = _html_std.escape(bruto)
+
+    # sin(20 grados) ~ 0.342: el alto disponible acota la longitud de la linea.
+    ancho_max = max(5.0, min(w, h / 0.36) * 0.85)
+    tam = max(8.0, min(14.0, w * 0.8))
+
+    return (
+        html
+        + f'<div style="position:absolute;left:{x}cm;top:{y}cm;'
+        f'width:{w}cm;height:{h}cm;z-index:9999;pointer-events:none;'
+        f'display:flex;align-items:center;justify-content:center;'
+        f'overflow:hidden;">'
+        f'<div style="transform:rotate(-20deg);max-width:{ancho_max:.2f}cm;'
+        f'font-family:Arial,sans-serif;font-size:{tam:.1f}pt;font-weight:bold;'
+        f'color:#dc2626;opacity:0.30;text-align:center;line-height:1.25;'
+        f'white-space:normal;word-break:break-word;'
+        f'text-shadow:0 0 3px rgba(255,255,255,0.9);">{texto}</div></div>'
+    )
+
 
 def _render_elementos_seccion(
     elementos: dict,
@@ -3408,7 +4220,7 @@ def _render_elementos_seccion(
                 if img_cfg.get("modo") == "dinamica":
                     partes.append(_elem_imagen_dinamica(elem, norm_context, plantilla_dir))
                 else:
-                    partes.append(_elem_imagen(elem, plantilla_dir))
+                    partes.append(_elem_imagen(elem, plantilla_dir, norm_context))
             else:
                 logger.debug(
                     "[HTML] Tipo no soportado en sección encabezado/pie: '%s'", tipo
@@ -3472,6 +4284,11 @@ def _build_html(
     """
     pages_html: list[str] = []
 
+    # Expone el token {{fecha_generacion}} a los textos de la plantilla. Se
+    # inyecta con setdefault para que un valor precargado en el contexto
+    # (p. ej. desde tests) tenga prioridad sobre el "now" del motor.
+    context.setdefault("fecha_generacion", _dt.now().strftime("%d/%m/%Y"))
+
     for n, page_key in enumerate(sorted(paginas.keys(), key=lambda k: int(k))):
         # Crear una copia aislada del contexto para cada página, para evitar la contaminación mutable
         page_context = dict(context)
@@ -3514,6 +4331,23 @@ def _build_html(
             if not (elem.get("metadata") or {}).get("visible", True):
                 continue
             tipo = elem.get("tipo")
+            # Aviso de busqueda dinamica de sensores. En maquetacion no se
+            # pinta: los datos son placeholders y una caja roja se leeria como
+            # defecto de plantilla.
+            _aviso = None
+            if (
+                not norm_context.get("is_maquetacion")
+                and tipo in ("grafico", "tabla", "mapa", "sinoptico")
+            ):
+                _col_sens = _columna_sensores_de(elem, norm_context)
+                if _col_sens:
+                    _aviso = (norm_context.get("_busqueda_avisos") or {}).get(_col_sens)
+            if _aviso and _aviso.get("estado") in ("error", "vacia"):
+                # La caja sustituye al elemento: se ahorra la consulta a BD y,
+                # en mapas, el arranque de Playwright. Tambien su caption.
+                elems_html.append(_elem_error_sensores(elem, _aviso.get("mensaje") or ""))
+                continue
+            _idx_elem = len(elems_html)
             try:
                 if tipo == "rectangulo":
                     elems_html.append(_elem_rect(elem))
@@ -3526,7 +4360,7 @@ def _build_html(
                     if img_cfg.get("modo") == "dinamica":
                         elems_html.append(_elem_imagen_dinamica(elem, norm_context, plantilla_dir))
                     else:
-                        elems_html.append(_elem_imagen(elem, plantilla_dir))
+                        elems_html.append(_elem_imagen(elem, plantilla_dir, norm_context))
                 elif tipo == "grafico":
                     elems_html.append(_elem_grafico(elem, norm_context))
                     elems_html.append(_elem_caption_html(elem, norm_context))
@@ -3544,6 +4378,13 @@ def _build_html(
             except Exception as exc:
                 elem_id = elem.get("id") or _key
                 logger.warning("[HTML] Error renderizando elemento '%s': %s", elem_id, exc)
+
+            # Marca de agua sobre el HTML del propio elemento. _idx_elem apunta
+            # al elemento, no a su caption, que se anade despues.
+            if _aviso and _aviso.get("mensaje") and len(elems_html) > _idx_elem:
+                elems_html[_idx_elem] = _overlay_aviso_sensores(
+                    elems_html[_idx_elem], elem, _aviso["mensaje"]
+                )
 
         # Si algún elemento generó overflow paginado, esta página no puede ser
         # la última (hay páginas de continuación por venir).
@@ -3583,7 +4424,10 @@ def _build_html(
             # Cuántas filas caben en una página de continuación (mismo alto que la
             # tabla original, descontando los encabezados que se repiten).
             avail_h_cont  = float(geo.get("alto", ovf_page_h - oy - 0.5)) - static_h
-            max_rows_cont = max(1, int(avail_h_cont / default_row_h) - 1)
+            max_rows_cont = max(
+                1,
+                int((avail_h_cont - 3 * _PX_CM) / (default_row_h + _PX_CM)),
+            )
 
             # Renderizar elementos de grupo (encabezado/pie) una vez por ovf entry
             # Ordenar por zIndex antes de renderizar para que los elementos con
@@ -3618,7 +4462,7 @@ def _build_html(
                                 _elem_imagen_dinamica(relem, norm_context, plantilla_dir)
                             )
                         else:
-                            repeat_parts.append(_elem_imagen(relem, plantilla_dir))
+                            repeat_parts.append(_elem_imagen(relem, plantilla_dir, norm_context))
                 except Exception as _exc:
                     logger.error(
                         "[HTML] Overflow repeat elem %s (tipo=%s): %s",
@@ -3634,7 +4478,7 @@ def _build_html(
                     ovf["niveles_stat"], ovf["nivel_auto"], chunk,
                     computed_header_rows=ovf["computed_header_rows"],
                 )
-                cont_h = static_h + len(chunk) * default_row_h
+                cont_h = _alto_total_tabla_cm(len(chunk), default_row_h, static_h)
                 tabla_div = (
                     f'<div style="position:absolute;left:{ox}cm;top:{oy}cm;'
                     f'width:{ow}cm;height:{cont_h:.3f}cm;overflow:hidden;">'
@@ -3658,14 +4502,19 @@ def _build_html(
                     ovf.get("elem_id", "?"), len(chunk), len(remaining),
                 )
 
-    # Numeración: {{pagina}}/{{total_paginas}} (y alias EN {{page}}/{{total_pages}})
-    # se dejaron literales durante el render por página; se sustituyen aquí,
-    # una vez conocido el total real (incluyendo páginas de continuación).
+    # Numeración: {{pagina}}/{{num_pagina}}/{{page}} y {{total_paginas}}/
+    # {{total_pages}}. Los tokens de paginación no pueden resolverse en
+    # ``_elem_texto`` porque el total solo se conoce tras generar las páginas
+    # de continuación del overflow.
     _total_pag = len(pages_html)
     pages_render: list[str] = []
     for _i, _ph in enumerate(pages_html):
         _num = str(_i + 1)
-        _ph = _ph.replace("{{pagina}}", _num).replace("{{page}}", _num)
+        _ph = (
+            _ph.replace("{{pagina}}", _num)
+               .replace("{{num_pagina}}", _num)
+               .replace("{{page}}", _num)
+        )
         _ph = _ph.replace("{{total_paginas}}", str(_total_pag)).replace("{{total_pages}}", str(_total_pag))
         pages_render.append(_ph)
 
@@ -3693,11 +4542,17 @@ def _build_html(
 
 # ── Renderizado Playwright ────────────────────────────────────────────────────
 
-def _playwright_pdf(html_path: str, output_path: str) -> None:
+def _playwright_pdf(html_path: str, output_path: str) -> dict:
     """Renderiza el archivo HTML a PDF usando Playwright (Chromium headless).
 
     Usa ``wait_until='networkidle'`` para garantizar que Plotly y cualquier
     recurso pesado se carguen antes de capturar el PDF.
+
+    La antigua espera fija de 3 s era una carrera: con la cache de Chromium fria
+    la inicializacion de Plotly podia superarla y el PDF salia a medias. Ahora se
+    espera por condicion (imagenes, fuentes y graficos listos) con tope
+    ``RENDER_ESPERA_MAX_MS``; si expira, se imprime igualmente con un aviso
+    visible y se devuelve un dict de diagnostico.
 
     Usa ``prefer_css_page_size=True`` para respetar las dimensiones declaradas
     en las reglas ``@page`` del HTML, lo que permite orientaciones mixtas.
@@ -3706,12 +4561,16 @@ def _playwright_pdf(html_path: str, output_path: str) -> None:
         html_path:   Ruta absoluta al archivo HTML temporal.
         output_path: Ruta absoluta de salida del PDF.
 
+    Returns:
+        Dict con ``completo`` (bool), ``motivo`` (None o ``"timeout_render"``),
+        ``espera_ms`` (float) y los conteos del diagnostico del DOM.
+
     Raises:
         ImportError:  Si ``playwright`` no está instalado.
-        RuntimeError: Si Chromium falla o supera el timeout.
+        RuntimeError: Si Chromium falla.
     """
     try:
-        from playwright.sync_api import sync_playwright  # noqa: PLC0415
+        from playwright.sync_api import sync_playwright, TimeoutError  # noqa: PLC0415
     except ImportError as exc:
         raise ImportError(
             "Playwright no está instalado. Ejecuta:\n"
@@ -3721,13 +4580,76 @@ def _playwright_pdf(html_path: str, output_path: str) -> None:
     file_uri = Path(html_path).resolve().as_uri()
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = pw.chromium.launch(headless=True, args=_PLAYWRIGHT_ARGS)
             page    = browser.new_page()
             page.goto(file_uri, wait_until="networkidle", timeout=60_000)
-            # Tiempo extra para que Plotly complete la inicialización JS tras networkidle.
-            # Las bibliotecas de gráficos con bundled JS (include_plotlyjs=True) ejecutan
-            # código síncrono pesado después de que la red queda idle.
-            page.wait_for_timeout(3000)
+
+            espera_js = """() => {
+                const imgs = Array.from(document.images);
+                if (imgs.some(i => !i.complete)) return false;
+                if (document.fonts && document.fonts.status !== 'loaded') return false;
+                const divs = Array.from(document.querySelectorAll('.plotly-graph-div'));
+                if (divs.some(d => !d.querySelector('.main-svg'))) return false;
+                return true;
+            }"""
+
+            t_espera = time.perf_counter()
+            completo = True
+            motivo = None
+            try:
+                page.wait_for_function(
+                    espera_js,
+                    timeout=RENDER_ESPERA_MAX_MS,
+                    polling=RENDER_SONDEO_MS,
+                )
+            except TimeoutError:
+                completo = False
+                motivo = "timeout_render"
+            espera_ms = (time.perf_counter() - t_espera) * 1000.0
+
+            diag = page.evaluate(
+                """() => {
+                    const imgs = Array.from(document.images);
+                    const imgs_total = imgs.length;
+                    const imgs_incompletas = imgs.filter(i => !i.complete).length;
+                    const imgs_rotas = imgs.filter(i => i.complete && i.naturalHeight === 0).length;
+                    const divs = Array.from(document.querySelectorAll('.plotly-graph-div'));
+                    const plotly_total = divs.length;
+                    const plotly_sin_svg = divs.filter(d => !d.querySelector('.main-svg')).length;
+                    const fonts_status = document.fonts ? document.fonts.status : 'loaded';
+                    return {
+                        imgs_total: imgs_total,
+                        imgs_incompletas: imgs_incompletas,
+                        imgs_rotas: imgs_rotas,
+                        plotly_total: plotly_total,
+                        plotly_sin_svg: plotly_sin_svg,
+                        fonts_status: fonts_status,
+                    };
+                }"""
+            )
+
+            if not completo:
+                aviso = (
+                    "AVISO: informe posiblemente incompleto. El renderizado no termino en "
+                    f"{round(RENDER_ESPERA_MAX_MS / 1000)} s. "
+                    f"Pendientes: {diag['plotly_sin_svg']} graficos sin dibujar, "
+                    f"{diag['imgs_incompletas']} imagenes sin cargar. Regenerar el informe "
+                    "suele resolverlo."
+                )
+                page.evaluate(
+                    """(aviso) => {
+                        const banner = document.createElement('div');
+                        banner.setAttribute('style',
+                            'background:#ffe3e3;border:2px solid #c92a2a;color:#5c0000;'
+                            + 'padding:12px 16px;margin-bottom:0;'
+                            + 'break-inside:avoid;break-after:avoid;'
+                            + 'font-family:sans-serif;font-size:14px;white-space:pre-wrap;');
+                        banner.textContent = aviso;
+                        document.body.insertBefore(banner, document.body.firstChild);
+                    }""",
+                    aviso,
+                )
+
             page.pdf(
                 path=output_path,
                 print_background=True,
@@ -3735,6 +4657,13 @@ def _playwright_pdf(html_path: str, output_path: str) -> None:
                 margin={"top": "0", "right": "0", "bottom": "0", "left": "0"},
             )
             browser.close()
+
+            return {
+                "completo": completo,
+                "motivo": motivo,
+                "espera_ms": espera_ms,
+                **diag,
+            }
     except Exception as exc:
         raise RuntimeError(f"Playwright falló al generar el PDF: {exc}") from exc
 
@@ -3895,6 +4824,7 @@ class HTMLEngine(BaseReportEngine):
             logger.error("[HTML] Error inesperado: %s", exc)
             raise
         finally:
+            context.pop("_datos_cache", None)
             if tmp_path:
                 Path(tmp_path).unlink(missing_ok=True)
             result_log = list(getattr(_tl, "execution_log", []) or [])
@@ -3936,15 +4866,41 @@ class HTMLEngine(BaseReportEngine):
                 tmp.write(html_doc)
                 tmp_html = tmp.name
             ruta_final = str(Path(output_path).resolve())
-            _playwright_pdf(tmp_html, ruta_final)
+            diag = _playwright_pdf(tmp_html, ruta_final)
             elapsed = time.perf_counter() - t0
-            _emit_log("HTML_DONE", output=ruta_final, elapsed_s=round(elapsed, 2))
-            logger.info("[HTML] render_from_state generado en %.2fs: %s", elapsed, ruta_final)
+
+            if diag.get("completo", True):
+                _emit_log("HTML_DONE", output=ruta_final, elapsed_s=round(elapsed, 2))
+                logger.info("[HTML] render_from_state generado en %.2fs: %s", elapsed, ruta_final)
+            else:
+                evidencia = Path(output_path).resolve()
+                evidencia = evidencia.with_name(evidencia.stem + "__incompleto.html")
+                try:
+                    evidencia.write_text(
+                        Path(tmp_html).read_text(encoding="utf-8"), encoding="utf-8"
+                    )
+                except OSError as exc:
+                    logger.warning("[HTML] no se pudo conservar la evidencia %s: %s", evidencia, exc)
+                    evidencia = None
+                _emit_log(
+                    "RENDER_ERROR",
+                    motivo=diag.get("motivo"),
+                    plotly_sin_svg=diag.get("plotly_sin_svg"),
+                    imgs_incompletas=diag.get("imgs_incompletas"),
+                    imgs_rotas=diag.get("imgs_rotas"),
+                    espera_ms=diag.get("espera_ms"),
+                    html_evidencia=str(evidencia) if evidencia is not None else None,
+                )
+                logger.warning(
+                    "[HTML] render_from_state incompleto: %s (evidencia: %s)",
+                    diag.get("motivo"), evidencia,
+                )
         except Exception as exc:
             _emit_log("HTML_ERROR", error=str(exc))
             logger.error("[HTML] render_from_state error: %s", exc)
             raise
         finally:
+            context.pop("_datos_cache", None)
             if tmp_html:
                 Path(tmp_html).unlink(missing_ok=True)
             result_log = list(getattr(_tl, "execution_log", []) or [])
@@ -3963,12 +4919,16 @@ class HTMLEngine(BaseReportEngine):
         context: dict,
     ) -> str:
         """Devuelve el HTML crudo generado desde el estado del editor (sin Playwright)."""
-        paginas      = editor_state.get("paginas") or {}
-        plantilla_dir = Path(tempfile.gettempdir())
-        return _build_html(
-            paginas, context, plantilla_dir,
-            secciones=editor_state.get("secciones"),
-        )
+        try:
+            paginas      = editor_state.get("paginas") or {}
+            plantilla_dir = Path(tempfile.gettempdir())
+            result = _build_html(
+                paginas, context, plantilla_dir,
+                secciones=editor_state.get("secciones"),
+            )
+            return result
+        finally:
+            context.pop("_datos_cache", None)
 
     def render_preview_png(
         self,
@@ -3989,39 +4949,42 @@ class HTMLEngine(BaseReportEngine):
                 "  pip install playwright && playwright install chromium"
             ) from exc
 
-        json_path = _encontrar_json_plantilla(nombre_plantilla)
-        if json_path is None:
-            from utils.template_service import PlantillaNoEncontrada  # noqa: PLC0415
-            raise PlantillaNoEncontrada(f"Plantilla '{nombre_plantilla}' no encontrada.")
-        plantilla_dir = json_path.parent
-
-        template     = cargar_plantilla(nombre_plantilla)
-        first_key    = sorted((template.get("paginas") or {}).keys(), key=lambda k: int(k))[0]
-        paginas_prev = {first_key: template["paginas"][first_key]}
-        html_doc     = _build_html(
-            paginas_prev, context, plantilla_dir,
-            secciones=template.get("secciones"),
-        )
-
-        with tempfile.NamedTemporaryFile(
-            suffix=".html", mode="w", encoding="utf-8", delete=False
-        ) as tmp:
-            tmp.write(html_doc)
-            tmp_path = tmp.name
-
         try:
-            file_uri = Path(tmp_path).resolve().as_uri()
-            with sync_playwright() as pw:
-                browser = pw.chromium.launch(headless=True)
-                page    = browser.new_page(
-                    viewport={"width": width_px, "height": int(width_px * 1.414)}
-                )
-                page.goto(file_uri, wait_until="networkidle", timeout=30_000)
-                png_bytes = page.screenshot(full_page=True)
-                browser.close()
-            return png_bytes
+            json_path = _encontrar_json_plantilla(nombre_plantilla)
+            if json_path is None:
+                from utils.template_service import PlantillaNoEncontrada  # noqa: PLC0415
+                raise PlantillaNoEncontrada(f"Plantilla '{nombre_plantilla}' no encontrada.")
+            plantilla_dir = json_path.parent
+
+            template     = cargar_plantilla(nombre_plantilla)
+            first_key    = sorted((template.get("paginas") or {}).keys(), key=lambda k: int(k))[0]
+            paginas_prev = {first_key: template["paginas"][first_key]}
+            html_doc     = _build_html(
+                paginas_prev, context, plantilla_dir,
+                secciones=template.get("secciones"),
+            )
+
+            with tempfile.NamedTemporaryFile(
+                suffix=".html", mode="w", encoding="utf-8", delete=False
+            ) as tmp:
+                tmp.write(html_doc)
+                tmp_path = tmp.name
+
+            try:
+                file_uri = Path(tmp_path).resolve().as_uri()
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch(headless=True, args=_PLAYWRIGHT_ARGS)
+                    page    = browser.new_page(
+                        viewport={"width": width_px, "height": int(width_px * 1.414)}
+                    )
+                    page.goto(file_uri, wait_until="networkidle", timeout=30_000)
+                    png_bytes = page.screenshot(full_page=True)
+                    browser.close()
+                return png_bytes
+            finally:
+                Path(tmp_path).unlink(missing_ok=True)
         finally:
-            Path(tmp_path).unlink(missing_ok=True)
+            context.pop("_datos_cache", None)
 
     def render_preview_graficos(
         self,
@@ -4037,59 +5000,62 @@ class HTMLEngine(BaseReportEngine):
         """
         import base64  # noqa: PLC0415
 
-        template   = cargar_plantilla(nombre_plantilla)
-        resultados: list[dict] = []
-        index      = 0
+        try:
+            template   = cargar_plantilla(nombre_plantilla)
+            resultados: list[dict] = []
+            index      = 0
 
-        for page_data in template.get("paginas", {}).values():
-            for elem_id, elem in page_data.get("elementos", {}).items():
-                elem_tipo = elem.get("tipo")
-                if elem_tipo not in ("grafico", "tabla"):
-                    continue
-                geo    = elem.get("geometria") or {}
-                w      = float(geo.get("ancho", 15))
-                h      = float(geo.get("alto", 8))
-                entry: dict = {
-                    "index": index, "element_id": elem_id,
-                    "script": None, "result": None, "error": None,
-                }
+            for page_data in template.get("paginas", {}).values():
+                for elem_id, elem in page_data.get("elementos", {}).items():
+                    elem_tipo = elem.get("tipo")
+                    if elem_tipo not in ("grafico", "tabla"):
+                        continue
+                    geo    = elem.get("geometria") or {}
+                    w      = float(geo.get("ancho", 15))
+                    h      = float(geo.get("alto", 8))
+                    entry: dict = {
+                        "index": index, "element_id": elem_id,
+                        "script": None, "result": None, "error": None,
+                    }
 
-                if elem_tipo == "tabla":
-                    entry["script"] = "tabla-celda"
-                    try:
-                        tabla_fragment = _elem_tabla(elem, context)
-                        if tabla_fragment:
-                            full_html = (
-                                f'<html><body style="margin:0;padding:0;'
-                                f'position:relative;width:{w}cm;height:{h}cm;">'
-                                f'{tabla_fragment}</body></html>'
-                            )
-                            encoded = base64.b64encode(full_html.encode()).decode()
-                            entry["result"] = f"data:text/html;base64,{encoded}"
-                        else:
-                            entry["error"] = "Tabla sin nivel autorrelleno"
-                    except Exception as exc:
-                        entry["error"] = str(exc)
-                else:
-                    cfg         = elem.get("configuracion") or {}
-                    script_name = cfg.get("script") or ""
-                    params      = _resolve_params(dict(cfg.get("parametros") or {}), context, elem_id=elem_id)
-                    figsize     = (w / 2.54, h / 2.54)
-                    entry["script"] = script_name
-                    if not script_name:
-                        entry["error"] = "Sin script asignado"
-                    else:
+                    if elem_tipo == "tabla":
+                        entry["script"] = "tabla-celda"
                         try:
-                            html_result = _run_script(script_name, params, figsize, context, elem_id)
-                            if html_result:
-                                encoded = base64.b64encode(html_result.encode()).decode()
+                            tabla_fragment = _elem_tabla(elem, context)
+                            if tabla_fragment:
+                                full_html = (
+                                    f'<html><body style="margin:0;padding:0;'
+                                    f'position:relative;width:{w}cm;height:{h}cm;">'
+                                    f'{tabla_fragment}</body></html>'
+                                )
+                                encoded = base64.b64encode(full_html.encode()).decode()
                                 entry["result"] = f"data:text/html;base64,{encoded}"
                             else:
-                                entry["error"] = "El script no devolvió HTML"
+                                entry["error"] = "Tabla sin nivel autorrelleno"
                         except Exception as exc:
                             entry["error"] = str(exc)
+                    else:
+                        cfg         = elem.get("configuracion") or {}
+                        script_name = cfg.get("script") or ""
+                        params      = _resolve_params(dict(cfg.get("parametros") or {}), context, elem_id=elem_id)
+                        figsize     = (w / 2.54, h / 2.54)
+                        entry["script"] = script_name
+                        if not script_name:
+                            entry["error"] = "Sin script asignado"
+                        else:
+                            try:
+                                html_result = _run_script(script_name, params, figsize, context, elem_id)
+                                if html_result:
+                                    encoded = base64.b64encode(html_result.encode()).decode()
+                                    entry["result"] = f"data:text/html;base64,{encoded}"
+                                else:
+                                    entry["error"] = "El script no devolvió HTML"
+                            except Exception as exc:
+                                entry["error"] = str(exc)
 
-                resultados.append(entry)
-                index += 1
+                    resultados.append(entry)
+                    index += 1
 
-        return resultados
+            return resultados
+        finally:
+            context.pop("_datos_cache", None)

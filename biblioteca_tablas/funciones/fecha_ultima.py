@@ -7,10 +7,13 @@ from typing import Any
 CELL_FUNCTION_METADATA: dict[str, Any] = {
     "nombre": "fecha_ultima",
     "devuelve": "texto",
-    "descripcion": "Devuelve la fecha de la última lectura válida del sensor.",
+    "descripcion": {
+        "es": "Devuelve la fecha de la última lectura válida del sensor.",
+        "en": "Returns the date of the sensor's last valid reading.", "he": "מחזיר את התאריך של הקריאה התקפה האחרונה של החיישן.",
+    },
     "parametros": [
-        {"nombre": "sensor",       "tipo": "ref_celda", "descripcion": "Sensor (columna ancla)"},
-        {"nombre": "fecha_limite", "tipo": "texto",     "descripcion": "Fecha tope del rango (YYYY-MM-DD)"},
+        {"nombre": "sensor",       "tipo": "ref_celda", "descripcion": {"es": "Sensor (columna ancla)", "en": "Sensor (anchor column)", "he": "חיישן (עמודת עוגן)"}},
+        {"nombre": "fecha_limite", "tipo": "texto",     "descripcion": {"es": "Fecha tope del rango (YYYY-MM-DD)", "en": "Range end date (YYYY-MM-DD)", "he": "תאריך סיום הטווח (YYYY-MM-DD)"}},
     ],
 }
 

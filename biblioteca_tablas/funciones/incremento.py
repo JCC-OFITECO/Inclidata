@@ -5,11 +5,14 @@ from typing import Any
 CELL_FUNCTION_METADATA: dict[str, Any] = {
     "nombre": "incremento",
     "devuelve": "numero",
-    "descripcion": "Calcula valor_actual - valor_anterior a partir de dos columnas de la misma fila.",
+    "descripcion": {
+        "es": "Calcula valor_actual - valor_anterior a partir de dos columnas de la misma fila.",
+        "en": "Calculates valor_actual - valor_anterior from two columns of the same row.", "he": "מחשב valor_actual - valor_anterior מתוך שתי עמודות באותה שורה.",
+    },
     "parametros": [
-        {"nombre": "valor_actual",   "tipo": "ref_celda", "descripcion": "Columna con el último dato"},
-        {"nombre": "valor_anterior", "tipo": "ref_celda", "descripcion": "Columna con el penúltimo dato"},
-        {"nombre": "decimales",      "tipo": "numero",    "descripcion": "Decimales para redondear (default 3)"},
+        {"nombre": "valor_actual",   "tipo": "ref_celda", "descripcion": {"es": "Columna con el último dato", "en": "Column with the last value", "he": "עמודה עם הנתון האחרון"}},
+        {"nombre": "valor_anterior", "tipo": "ref_celda", "descripcion": {"es": "Columna con el penúltimo dato", "en": "Column with the penultimate value", "he": "עמודה עם הנתון שלפני האחרון"}},
+        {"nombre": "decimales",      "tipo": "numero",    "descripcion": {"es": "Decimales para redondear (default 3)", "en": "Decimal places to round (default 3)", "he": "מספר ספרות עשרוניות לעיגול (ברירת מחדל 3)"}},
     ],
 }
 

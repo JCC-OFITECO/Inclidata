@@ -34,45 +34,78 @@ _JSON_INCLIS_DIR = Path(__file__).resolve().parent.parent.parent / "json_inclis"
 CELL_FUNCTION_METADATA: dict[str, Any] = {
     "nombre": "nesima_lect_incli",
     "devuelve": "texto",
-    "descripcion": (
-        "Fecha (ISO) de la n-ésima lectura activa del inclinómetro (contando "
-        "de izquierda a derecha, más antigua primero, dentro de las últimas "
-        "max_lecturas campañas). Devuelve None si la posición excede las "
-        "campañas disponibles."
-    ),
+    "descripcion": {
+        "es": (
+            "Fecha (ISO) de la n-ésima lectura activa del inclinómetro (contando "
+            "de izquierda a derecha, más antigua primero, dentro de las últimas "
+            "max_lecturas campañas). Devuelve None si la posición excede las "
+            "campañas disponibles."
+        ),
+        "en": (
+            "Date (ISO) of the n-th active inclinometer reading (counting "
+            "left to right, oldest first, within the last "
+            "max_lecturas campaigns). Returns None if the position exceeds the "
+            "available campaigns."
+        ),
+    },
     "parametros": [
         {
             "nombre": "sensor",
             "tipo": "texto",
-            "descripcion": (
-                "Nombre del sensor (stem del JSON en json_inclis/). "
-                "Puede ser ref:ancla, ref:literal o ref:contexto."
-            ),
+            "descripcion": {
+                "es": (
+                    "Nombre del sensor (stem del JSON en json_inclis/). "
+                    "Puede ser ref:ancla, ref:literal o ref:contexto."
+                ),
+                "en": (
+                    "Sensor name (JSON stem in json_inclis/). "
+                    "Can be ref:ancla, ref:literal or ref:contexto."
+                ),
+            },
         },
         {
             "nombre": "posicion",
             "tipo": "numero",
-            "descripcion": (
-                "Posición de la lectura (1 = más antigua disponible dentro del "
-                "grupo de max_lecturas, max_lecturas = más reciente). "
-                "Valores fuera de rango devuelven None."
-            ),
+            "descripcion": {
+                "es": (
+                    "Posición de la lectura (1 = más antigua disponible dentro del "
+                    "grupo de max_lecturas, max_lecturas = más reciente). "
+                    "Valores fuera de rango devuelven None."
+                ),
+                "en": (
+                    "Reading position (1 = oldest available within the "
+                    "max_lecturas group, max_lecturas = most recent). "
+                    "Out-of-range values return None."
+                ),
+            },
         },
         {
             "nombre": "max_lecturas",
             "tipo": "numero",
-            "descripcion": (
-                "Número máximo de lecturas a considerar (por defecto 6). "
-                "Se toman las últimas max_lecturas campañas activas."
-            ),
+            "descripcion": {
+                "es": (
+                    "Número máximo de lecturas a considerar (por defecto 6). "
+                    "Se toman las últimas max_lecturas campañas activas."
+                ),
+                "en": (
+                    "Maximum number of readings to consider (default 6). "
+                    "The last max_lecturas active campaigns are taken."
+                ),
+            },
         },
         {
             "nombre": "fecha_fin",
             "tipo": "texto",
-            "descripcion": (
-                "Fecha tope del informe en formato YYYY-MM-DD o ISO completo. "
-                "Solo se incluyen campañas con clave ≤ fecha_fin."
-            ),
+            "descripcion": {
+                "es": (
+                    "Fecha tope del informe en formato YYYY-MM-DD o ISO completo. "
+                    "Solo se incluyen campañas con clave ≤ fecha_fin."
+                ),
+                "en": (
+                    "Report end date in YYYY-MM-DD or full ISO format. "
+                    "Only campaigns with key ≤ fecha_fin are included."
+                ),
+            },
         },
     ],
 }

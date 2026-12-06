@@ -6,11 +6,14 @@ from typing import Any
 CELL_FUNCTION_METADATA: dict[str, Any] = {
     "nombre": "penultimo_dato",
     "devuelve": "numero",
-    "descripcion": "Devuelve el valor numérico de la penúltima lectura válida del sensor, redondeado.",
+    "descripcion": {
+        "es": "Devuelve el valor numérico de la penúltima lectura válida del sensor, redondeado.",
+        "en": "Returns the numeric value of the sensor's penultimate valid reading, rounded.", "he": "מחזיר את הערך המספרי של הקריאה התקפה שלפני האחרונה של החיישן, מעוגל.",
+    },
     "parametros": [
-        {"nombre": "sensor",       "tipo": "ref_celda", "descripcion": "Sensor (columna ancla)"},
-        {"nombre": "fecha_limite", "tipo": "texto",    "descripcion": "Fecha tope del rango (YYYY-MM-DD)"},
-        {"nombre": "decimales",    "tipo": "numero", "descripcion": "Decimales para redondear (default 3)"},
+        {"nombre": "sensor",       "tipo": "ref_celda", "descripcion": {"es": "Sensor (columna ancla)", "en": "Sensor (anchor column)", "he": "חיישן (עמודת עוגן)"}},
+        {"nombre": "fecha_limite", "tipo": "texto",    "descripcion": {"es": "Fecha tope del rango (YYYY-MM-DD)", "en": "Range end date (YYYY-MM-DD)", "he": "תאריך סיום הטווח (YYYY-MM-DD)"}},
+        {"nombre": "decimales",    "tipo": "numero", "descripcion": {"es": "Decimales para redondear (default 3)", "en": "Decimal places to round (default 3)", "he": "מספר ספרות עשרוניות לעיגול (ברירת מחדל 3)"}},
     ],
 }
 

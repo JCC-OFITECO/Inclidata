@@ -1,0 +1,3433 @@
+{
+  "paginas": {
+    "1": {
+      "elementos": {
+        "el_1781765468116_jho657atl": {
+          "tipo": "imagen",
+          "geometria": {
+            "x": 1.5,
+            "y": 4.3,
+            "ancho": 9.572940287226002,
+            "alto": 6
+          },
+          "estilo": {},
+          "contenido": {
+            "src": ""
+          },
+          "metadata": {
+            "zIndex": 1,
+            "visible": true,
+            "nombre": "Imagen_localización"
+          },
+          "imagen_config": {
+            "modo": "estatica",
+            "marco": {
+              "borde_ancho": 0,
+              "borde_color": "#e2e8f0",
+              "borde_radio": 0,
+              "fondo": "transparent"
+            },
+            "posicion": "center",
+            "ajuste": "contain"
+          },
+          "id": "el_1781765468116_jho657atl"
+        },
+        "el_1781765491259_vmt0bzmbl": {
+          "tipo": "grafico",
+          "geometria": {
+            "x": 1.5,
+            "y": 11,
+            "ancho": 7,
+            "alto": 16
+          },
+          "estilo": {
+            "opacity": 1
+          },
+          "contenido": {},
+          "metadata": {
+            "zIndex": 2,
+            "visible": true,
+            "nombre": "Desplazamiento_A"
+          },
+          "configuracion": {
+            "script": "html/grafico_inclinometro_v3.py",
+            "formato": "svg",
+            "parametros": {
+              "variable_x": "desp_a",
+              "total_camp": 20,
+              "cadencia_dias": 10,
+              "valor_min_x": -10,
+              "valor_max_x": 10,
+              "color_scheme": "Azules",
+              "x_axis_title": "(mm)",
+              "y_axis_title": "Prof. (m)",
+              "titulo": "Eje A",
+              "dtick_x": 5,
+              "show_markers": false,
+              "variable_y": "depth",
+              "fecha_inicio": "$CURRENT_fecha_inicial",
+              "fecha_fin": "$CURRENT_fecha_final"
+            },
+            "params_clasificacion": {
+              "sensor": {
+                "tipo": "secundario",
+                "label": "sensor"
+              },
+              "variable_x": {
+                "tipo": "secundario",
+                "label": "variable_x"
+              },
+              "variable_y": {
+                "tipo": "secundario",
+                "label": "variable_y"
+              },
+              "total_camp": {
+                "tipo": "secundario",
+                "label": "total_camp"
+              },
+              "ultimas_camp": {
+                "tipo": "secundario",
+                "label": "ultimas_camp"
+              },
+              "cadencia_dias": {
+                "tipo": "secundario",
+                "label": "cadencia_dias"
+              },
+              "fecha_inicio": {
+                "tipo": "secundario",
+                "label": "fecha_inicio"
+              },
+              "fecha_fin": {
+                "tipo": "secundario",
+                "label": "fecha_fin"
+              },
+              "escala_grafico": {
+                "tipo": "secundario",
+                "label": "escala_grafico"
+              },
+              "valor_min_x": {
+                "tipo": "secundario",
+                "label": "valor_min_x"
+              },
+              "valor_max_x": {
+                "tipo": "secundario",
+                "label": "valor_max_x"
+              },
+              "color_scheme": {
+                "tipo": "secundario",
+                "label": "color_scheme"
+              },
+              "mostrar_umbrales": {
+                "tipo": "secundario",
+                "label": "mostrar_umbrales"
+              },
+              "show_markers": {
+                "tipo": "secundario",
+                "label": "show_markers"
+              },
+              "show_legend": {
+                "tipo": "secundario",
+                "label": "show_legend"
+              },
+              "x_axis_title": {
+                "tipo": "secundario",
+                "label": "x_axis_title"
+              },
+              "y_axis_title": {
+                "tipo": "secundario",
+                "label": "y_axis_title"
+              },
+              "titulo": {
+                "tipo": "secundario",
+                "label": "titulo"
+              },
+              "destacar_actual": {
+                "tipo": "secundario",
+                "label": "destacar_actual"
+              },
+              "color_actual": {
+                "tipo": "secundario",
+                "label": "color_actual"
+              },
+              "width_actual": {
+                "tipo": "secundario",
+                "label": "width_actual"
+              },
+              "width_historico": {
+                "tipo": "secundario",
+                "label": "width_historico"
+              },
+              "opacity_historico": {
+                "tipo": "secundario",
+                "label": "opacity_historico"
+              },
+              "dtick_x": {
+                "tipo": "secundario",
+                "label": "dtick_x"
+              },
+              "fecha_fin_ctx": {
+                "tipo": "secundario",
+                "label": "fecha_fin_ctx"
+              },
+              "fecha_inicio_ctx": {
+                "tipo": "secundario",
+                "label": "fecha_inicio_ctx"
+              }
+            }
+          },
+          "id": "el_1781765491259_vmt0bzmbl"
+        },
+        "el_1781765659941_vj4qvsy4v": {
+          "tipo": "grafico",
+          "geometria": {
+            "x": 9.027847396268449,
+            "y": 11,
+            "ancho": 7,
+            "alto": 16
+          },
+          "estilo": {
+            "opacity": 1
+          },
+          "contenido": {},
+          "metadata": {
+            "zIndex": 3,
+            "visible": true,
+            "nombre": "Desplazamiento_b"
+          },
+          "configuracion": {
+            "script": "html/grafico_inclinometro_v3.py",
+            "formato": "svg",
+            "parametros": {
+              "variable_x": "desp_b",
+              "variable_y": "depth",
+              "total_camp": 20,
+              "cadencia_dias": 10,
+              "valor_min_x": -10,
+              "valor_max_x": 10,
+              "color_scheme": "Azules",
+              "show_markers": false,
+              "x_axis_title": "(mm)",
+              "y_axis_title": "Prof. (m)",
+              "titulo": "Eje B",
+              "dtick_x": 5,
+              "fecha_inicio": "$CURRENT_fecha_inicial",
+              "fecha_fin": "$CURRENT_fecha_final"
+            },
+            "params_clasificacion": {
+              "sensor": {
+                "tipo": "secundario",
+                "label": "sensor"
+              },
+              "variable_x": {
+                "tipo": "secundario",
+                "label": "variable_x"
+              },
+              "variable_y": {
+                "tipo": "secundario",
+                "label": "variable_y"
+              },
+              "total_camp": {
+                "tipo": "secundario",
+                "label": "total_camp"
+              },
+              "ultimas_camp": {
+                "tipo": "secundario",
+                "label": "ultimas_camp"
+              },
+              "cadencia_dias": {
+                "tipo": "secundario",
+                "label": "cadencia_dias"
+              },
+              "fecha_inicio": {
+                "tipo": "secundario",
+                "label": "fecha_inicio"
+              },
+              "fecha_fin": {
+                "tipo": "secundario",
+                "label": "fecha_fin"
+              },
+              "escala_grafico": {
+                "tipo": "secundario",
+                "label": "escala_grafico"
+              },
+              "valor_min_x": {
+                "tipo": "secundario",
+                "label": "valor_min_x"
+              },
+              "valor_max_x": {
+                "tipo": "secundario",
+                "label": "valor_max_x"
+              },
+              "color_scheme": {
+                "tipo": "secundario",
+                "label": "color_scheme"
+              },
+              "mostrar_umbrales": {
+                "tipo": "secundario",
+                "label": "mostrar_umbrales"
+              },
+              "show_markers": {
+                "tipo": "secundario",
+                "label": "show_markers"
+              },
+              "show_legend": {
+                "tipo": "secundario",
+                "label": "show_legend"
+              },
+              "x_axis_title": {
+                "tipo": "secundario",
+                "label": "x_axis_title"
+              },
+              "y_axis_title": {
+                "tipo": "secundario",
+                "label": "y_axis_title"
+              },
+              "titulo": {
+                "tipo": "secundario",
+                "label": "titulo"
+              },
+              "destacar_actual": {
+                "tipo": "secundario",
+                "label": "destacar_actual"
+              },
+              "color_actual": {
+                "tipo": "secundario",
+                "label": "color_actual"
+              },
+              "width_actual": {
+                "tipo": "secundario",
+                "label": "width_actual"
+              },
+              "width_historico": {
+                "tipo": "secundario",
+                "label": "width_historico"
+              },
+              "opacity_historico": {
+                "tipo": "secundario",
+                "label": "opacity_historico"
+              },
+              "dtick_x": {
+                "tipo": "secundario",
+                "label": "dtick_x"
+              },
+              "fecha_fin_ctx": {
+                "tipo": "secundario",
+                "label": "fecha_fin_ctx"
+              },
+              "fecha_inicio_ctx": {
+                "tipo": "secundario",
+                "label": "fecha_inicio_ctx"
+              }
+            }
+          },
+          "id": "el_1781765659941_vj4qvsy4v"
+        },
+        "el_1781765732793_7q72jabwz": {
+          "tipo": "grafico",
+          "geometria": {
+            "x": 16.446208112874782,
+            "y": 11,
+            "ancho": 3.6,
+            "alto": 16
+          },
+          "estilo": {
+            "opacity": 1
+          },
+          "contenido": {},
+          "metadata": {
+            "zIndex": 4,
+            "visible": true,
+            "nombre": "Leyenda"
+          },
+          "configuracion": {
+            "script": "html/grafico_escala_inclis_v2.py",
+            "formato": "svg",
+            "parametros": {
+              "total_camp": 20,
+              "cadencia_dias": 10,
+              "color_scheme": "Azules",
+              "fecha_inicio": "$CURRENT_fecha_inicial",
+              "fecha_fin": "$CURRENT_fecha_final",
+              "pin_actual": false
+            },
+            "params_clasificacion": {
+              "sensor": {
+                "tipo": "secundario",
+                "label": "sensor"
+              },
+              "total_camp": {
+                "tipo": "secundario",
+                "label": "total_camp"
+              },
+              "ultimas_camp": {
+                "tipo": "secundario",
+                "label": "ultimas_camp"
+              },
+              "cadencia_dias": {
+                "tipo": "secundario",
+                "label": "cadencia_dias"
+              },
+              "fecha_inicio": {
+                "tipo": "secundario",
+                "label": "fecha_inicio"
+              },
+              "fecha_fin": {
+                "tipo": "secundario",
+                "label": "fecha_fin"
+              },
+              "color_scheme": {
+                "tipo": "secundario",
+                "label": "color_scheme"
+              },
+              "mostrar_umbrales": {
+                "tipo": "secundario",
+                "label": "mostrar_umbrales"
+              },
+              "orientacion": {
+                "tipo": "secundario",
+                "label": "orientacion"
+              },
+              "titulo": {
+                "tipo": "secundario",
+                "label": "titulo"
+              },
+              "font_size": {
+                "tipo": "secundario",
+                "label": "font_size"
+              },
+              "pin_actual": {
+                "tipo": "secundario",
+                "label": "pin_actual"
+              },
+              "etiqueta_actual": {
+                "tipo": "secundario",
+                "label": "etiqueta_actual"
+              },
+              "color_actual": {
+                "tipo": "secundario",
+                "label": "color_actual"
+              },
+              "etiqueta_historico": {
+                "tipo": "secundario",
+                "label": "etiqueta_historico"
+              },
+              "bg_pin": {
+                "tipo": "secundario",
+                "label": "bg_pin"
+              },
+              "eje": {
+                "tipo": "secundario",
+                "label": "eje"
+              },
+              "fecha_fin_ctx": {
+                "tipo": "secundario",
+                "label": "fecha_fin_ctx"
+              },
+              "fecha_inicio_ctx": {
+                "tipo": "secundario",
+                "label": "fecha_inicio_ctx"
+              }
+            }
+          },
+          "id": "el_1781765732793_7q72jabwz"
+        },
+        "el_1783166837324_3xyamc4r5": {
+          "tipo": "texto",
+          "geometria": {
+            "x": 1.5,
+            "y": 3.6,
+            "ancho": 18,
+            "alto": 0.6
+          },
+          "estilo": {
+            "color": "#666666",
+            "tamano": 8,
+            "textAlign": "left",
+            "fontFamily": "Roboto"
+          },
+          "contenido": {
+            "texto": "Period: {{$CURRENT_fecha_inicial}} — {{$CURRENT_fecha_fin}}"
+          },
+          "metadata": {
+            "zIndex": 11,
+            "visible": true,
+            "nombre": "Subtitulo_informe"
+          },
+          "id": "el_1783166837324_3xyamc4r5",
+          "editable": true
+        },
+        "el_ficha_tecnica_iter5": {
+          "tipo": "tabla",
+          "id": "el_ficha_tecnica_iter5",
+          "geometria": {
+            "x": 12,
+            "y": 3.7,
+            "ancho": 8,
+            "alto": 6.8
+          },
+          "metadata": {
+            "zIndex": 11,
+            "visible": true,
+            "nombre": "Ficha_tecnica"
+          },
+          "editable": false,
+          "cuadricula": {
+            "params_clasificacion": {
+              "ficha_probe": {
+                "tipo": "secundario",
+                "label": "Probe",
+                "tipo_control": "texto"
+              },
+              "ficha_rango_medida": {
+                "tipo": "secundario",
+                "label": "Measuring range",
+                "tipo_control": "texto"
+              },
+              "ficha_resolucion": {
+                "tipo": "secundario",
+                "label": "Resolution",
+                "tipo_control": "texto"
+              },
+              "ficha_temp_operacion": {
+                "tipo": "secundario",
+                "label": "Operation temperature",
+                "tipo_control": "texto"
+              },
+              "ficha_precision_sistema": {
+                "tipo": "secundario",
+                "label": "System accuracy",
+                "tipo_control": "texto"
+              },
+              "ficha_unidades_lectura": {
+                "tipo": "secundario",
+                "label": "Reading units",
+                "tipo_control": "texto"
+              },
+              "ficha_metodo_lectura": {
+                "tipo": "secundario",
+                "label": "Reading method",
+                "tipo_control": "texto"
+              },
+              "ficha_longitud_medida": {
+                "tipo": "secundario",
+                "label": "Measuring length",
+                "tipo_control": "texto"
+              },
+              "ficha_tipo_tuberia": {
+                "tipo": "secundario",
+                "label": "Pipe type",
+                "tipo_control": "texto"
+              },
+              "ficha_longitud_incli": {
+                "tipo": "secundario",
+                "label": "Inclinometer length",
+                "tipo_control": "texto"
+              },
+              "ficha_fecha_instalacion": {
+                "tipo": "secundario",
+                "label": "Installation date",
+                "tipo_control": "texto"
+              },
+              "ficha_fecha_cero": {
+                "tipo": "secundario",
+                "label": "Zero reading date",
+                "tipo_control": "texto"
+              }
+            },
+            "ficha_probe": "DP22000000",
+            "ficha_rango_medida": "±30° of vertical",
+            "ficha_resolucion": "",
+            "ficha_temp_operacion": "-40 to 70 °C",
+            "ficha_precision_sistema": "± 2mm/25m",
+            "ficha_unidades_lectura": "mm",
+            "ficha_metodo_lectura": "manual",
+            "ficha_longitud_medida": "0.5 m",
+            "ficha_tipo_tuberia": "ABS",
+            "ficha_longitud_incli": "22 m",
+            "ficha_fecha_instalacion": "-",
+            "ficha_fecha_cero": "19/01/2025",
+            "niveles": [
+              {
+                "tipo": "estatico",
+                "alto_fila": 0.7,
+                "columnas": [
+                  {
+                    "ancho": 100,
+                    "contenido": "TECHNICAL DATA",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 9,
+                      "color_texto": "#334155",
+                      "color_fondo": "#f8fafc",
+                      "alineacion": "center",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "color": "#e2e8f0",
+                        "grosor": 1
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "tipo": "estatico",
+                "alto_fila": 0.5,
+                "columnas": [
+                  {
+                    "ancho": 58,
+                    "contenido": "Probe:",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 42,
+                    "contenido": "DP22000000",
+                    "contenido_ref": {
+                      "ref": "contexto",
+                      "clave": "ficha_probe",
+                      "valor_plantilla": "DP22000000"
+                    },
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "tipo": "estatico",
+                "alto_fila": 0.5,
+                "columnas": [
+                  {
+                    "ancho": 58,
+                    "contenido": "Measuring range:",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 42,
+                    "contenido": "±30° of vertical",
+                    "contenido_ref": {
+                      "ref": "contexto",
+                      "clave": "ficha_rango_medida",
+                      "valor_plantilla": "±30° of vertical"
+                    },
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "tipo": "estatico",
+                "alto_fila": 0.5,
+                "columnas": [
+                  {
+                    "ancho": 58,
+                    "contenido": "Resolution:",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 42,
+                    "contenido": "",
+                    "contenido_ref": {
+                      "ref": "contexto",
+                      "clave": "ficha_resolucion",
+                      "valor_plantilla": ""
+                    },
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "tipo": "estatico",
+                "alto_fila": 0.5,
+                "columnas": [
+                  {
+                    "ancho": 58,
+                    "contenido": "Operation temperature:",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 42,
+                    "contenido": "-40 to 70 °C",
+                    "contenido_ref": {
+                      "ref": "contexto",
+                      "clave": "ficha_temp_operacion",
+                      "valor_plantilla": "-40 to 70 °C"
+                    },
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "tipo": "estatico",
+                "alto_fila": 0.5,
+                "columnas": [
+                  {
+                    "ancho": 58,
+                    "contenido": "System accuracy:",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 42,
+                    "contenido": "± 2mm/25m",
+                    "contenido_ref": {
+                      "ref": "contexto",
+                      "clave": "ficha_precision_sistema",
+                      "valor_plantilla": "± 2mm/25m"
+                    },
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "tipo": "estatico",
+                "alto_fila": 0.5,
+                "columnas": [
+                  {
+                    "ancho": 58,
+                    "contenido": "Reading units:",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 42,
+                    "contenido": "mm",
+                    "contenido_ref": {
+                      "ref": "contexto",
+                      "clave": "ficha_unidades_lectura",
+                      "valor_plantilla": "mm"
+                    },
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "tipo": "estatico",
+                "alto_fila": 0.5,
+                "columnas": [
+                  {
+                    "ancho": 58,
+                    "contenido": "Reading method:",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 42,
+                    "contenido": "manual",
+                    "contenido_ref": {
+                      "ref": "contexto",
+                      "clave": "ficha_metodo_lectura",
+                      "valor_plantilla": "manual"
+                    },
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "tipo": "estatico",
+                "alto_fila": 0.5,
+                "columnas": [
+                  {
+                    "ancho": 58,
+                    "contenido": "Measuring length:",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 42,
+                    "contenido": "0.5 m",
+                    "contenido_ref": {
+                      "ref": "contexto",
+                      "clave": "ficha_longitud_medida",
+                      "valor_plantilla": "0.5 m"
+                    },
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "tipo": "estatico",
+                "alto_fila": 0.5,
+                "columnas": [
+                  {
+                    "ancho": 58,
+                    "contenido": "Pipe type:",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 42,
+                    "contenido": "ABS",
+                    "contenido_ref": {
+                      "ref": "contexto",
+                      "clave": "ficha_tipo_tuberia",
+                      "valor_plantilla": "ABS"
+                    },
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "tipo": "estatico",
+                "alto_fila": 0.5,
+                "columnas": [
+                  {
+                    "ancho": 58,
+                    "contenido": "Inclinometer length:",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 42,
+                    "contenido": "22 m",
+                    "contenido_ref": {
+                      "ref": "contexto",
+                      "clave": "ficha_longitud_incli",
+                      "valor_plantilla": "22 m"
+                    },
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "tipo": "estatico",
+                "alto_fila": 0.5,
+                "columnas": [
+                  {
+                    "ancho": 58,
+                    "contenido": "Installation date:",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 42,
+                    "contenido": "-",
+                    "contenido_ref": {
+                      "ref": "contexto",
+                      "clave": "ficha_fecha_instalacion",
+                      "valor_plantilla": "-"
+                    },
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "tipo": "estatico",
+                "alto_fila": 0.5,
+                "columnas": [
+                  {
+                    "ancho": 58,
+                    "contenido": "Zero reading date:",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 42,
+                    "contenido": "19/01/2025",
+                    "contenido_ref": {
+                      "ref": "contexto",
+                      "clave": "ficha_fecha_cero",
+                      "valor_plantilla": "19/01/2025"
+                    },
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 8,
+                      "color_texto": "#334155",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "left",
+                      "negrita": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": false
+                      },
+                      "inferior": {
+                        "activo": false
+                      },
+                      "izquierdo": {
+                        "activo": false
+                      },
+                      "derecho": {
+                        "activo": false
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "estilo": {},
+          "contenido": {}
+        }
+      },
+      "configuracion": {
+        "orientacion": "portrait",
+        "seccion": "sec_1781765187076_6x73hs"
+      }
+    },
+    "2": {
+      "elementos": {
+        "el_1779743247472_jarl94fpa": {
+          "tipo": "tabla",
+          "geometria": {
+            "x": 1.5,
+            "y": 4,
+            "ancho": 18.5,
+            "alto": 24
+          },
+          "estilo": {},
+          "contenido": {},
+          "metadata": {
+            "zIndex": 24,
+            "visible": true,
+            "nombre": "Tabla_inclis_6_lecturas"
+          },
+          "configuracion": {
+            "script": "",
+            "formato": "svg",
+            "parametros": {},
+            "plantilla": "tabla_inclis_6_lecturas_v2"
+          },
+          "id": "el_1779743247472_jarl94fpa",
+          "cuadricula": {
+            "sin_ancla": true,
+            "overflow": "paginar",
+            "params_clasificacion": {
+              "overflow": {
+                "tipo": "secundario",
+                "label": "Overflow tabla"
+              }
+            },
+            "niveles": [
+              {
+                "id": 1,
+                "tipo": "estatico",
+                "num_columnas": 7,
+                "alto_fila": 0.7,
+                "estilo": {
+                  "fuente": "Aptos",
+                  "tamano": 6
+                },
+                "columnas": [
+                  {
+                    "ancho": 4,
+                    "contenido": "",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 16,
+                    "contenido": "Col 2",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true,
+                      "formato_fecha": "%d/%m/%Y"
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "colspan": 2,
+                    "context_key": "fecha_lect_1",
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "nesima_lect_incli_v2",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "posicion": {
+                          "ref": "literal",
+                          "valor": 1
+                        },
+                        "max_lecturas": {
+                          "ref": "literal",
+                          "valor": 6
+                        },
+                        "total_camp": {
+                          "ref": "literal",
+                          "valor": 20
+                        },
+                        "cadencia_dias": {
+                          "ref": "literal",
+                          "valor": 10
+                        },
+                        "fecha_fin": {
+                          "ref": "contexto",
+                          "clave": "fecha_fin"
+                        },
+                        "fecha_inicio": {
+                          "ref": "contexto",
+                          "clave": "fecha_inicio"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 16,
+                    "contenido": "Col 3",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true,
+                      "formato_fecha": "%d/%m/%Y"
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "colspan": 2,
+                    "context_key": "fecha_lect_2",
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "nesima_lect_incli_v2",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "posicion": {
+                          "ref": "literal",
+                          "valor": 2
+                        },
+                        "max_lecturas": {
+                          "ref": "literal",
+                          "valor": 6
+                        },
+                        "total_camp": {
+                          "ref": "literal",
+                          "valor": 20
+                        },
+                        "cadencia_dias": {
+                          "ref": "literal",
+                          "valor": 10
+                        },
+                        "fecha_fin": {
+                          "ref": "contexto",
+                          "clave": "fecha_fin"
+                        },
+                        "fecha_inicio": {
+                          "ref": "contexto",
+                          "clave": "fecha_inicio"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 16,
+                    "contenido": "Col 4",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true,
+                      "formato_fecha": "%d/%m/%Y"
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "colspan": 2,
+                    "context_key": "fecha_lect_3",
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "nesima_lect_incli_v2",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "posicion": {
+                          "ref": "literal",
+                          "valor": 3
+                        },
+                        "max_lecturas": {
+                          "ref": "literal",
+                          "valor": 6
+                        },
+                        "total_camp": {
+                          "ref": "literal",
+                          "valor": 20
+                        },
+                        "cadencia_dias": {
+                          "ref": "literal",
+                          "valor": 10
+                        },
+                        "fecha_fin": {
+                          "ref": "contexto",
+                          "clave": "fecha_fin"
+                        },
+                        "fecha_inicio": {
+                          "ref": "contexto",
+                          "clave": "fecha_inicio"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 16,
+                    "contenido": "Col 5",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true,
+                      "formato_fecha": "%d/%m/%Y"
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "colspan": 2,
+                    "context_key": "fecha_lect_4",
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "nesima_lect_incli_v2",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "posicion": {
+                          "ref": "literal",
+                          "valor": 4
+                        },
+                        "max_lecturas": {
+                          "ref": "literal",
+                          "valor": 6
+                        },
+                        "total_camp": {
+                          "ref": "literal",
+                          "valor": 20
+                        },
+                        "cadencia_dias": {
+                          "ref": "literal",
+                          "valor": 10
+                        },
+                        "fecha_fin": {
+                          "ref": "contexto",
+                          "clave": "fecha_fin"
+                        },
+                        "fecha_inicio": {
+                          "ref": "contexto",
+                          "clave": "fecha_inicio"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 16,
+                    "contenido": "Col 6",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true,
+                      "formato_fecha": "%d/%m/%Y"
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "colspan": 2,
+                    "context_key": "fecha_lect_5",
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "nesima_lect_incli_v2",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "posicion": {
+                          "ref": "literal",
+                          "valor": 5
+                        },
+                        "max_lecturas": {
+                          "ref": "literal",
+                          "valor": 6
+                        },
+                        "total_camp": {
+                          "ref": "literal",
+                          "valor": 20
+                        },
+                        "cadencia_dias": {
+                          "ref": "literal",
+                          "valor": 10
+                        },
+                        "fecha_fin": {
+                          "ref": "contexto",
+                          "clave": "fecha_fin"
+                        },
+                        "fecha_inicio": {
+                          "ref": "contexto",
+                          "clave": "fecha_inicio"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 16,
+                    "contenido": "Col 7",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true,
+                      "formato_fecha": "%d/%m/%Y"
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "colspan": 2,
+                    "context_key": "fecha_lect_6",
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "nesima_lect_incli_v2",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "posicion": {
+                          "ref": "literal",
+                          "valor": 6
+                        },
+                        "max_lecturas": {
+                          "ref": "literal",
+                          "valor": 6
+                        },
+                        "total_camp": {
+                          "ref": "literal",
+                          "valor": 20
+                        },
+                        "cadencia_dias": {
+                          "ref": "literal",
+                          "valor": 10
+                        },
+                        "fecha_fin": {
+                          "ref": "contexto",
+                          "clave": "fecha_fin"
+                        },
+                        "fecha_inicio": {
+                          "ref": "contexto",
+                          "clave": "fecha_inicio"
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": 2,
+                "tipo": "estatico",
+                "num_columnas": 13,
+                "alto_fila": 0.7,
+                "estilo": {
+                  "fuente": "Aptos",
+                  "tamano": 6
+                },
+                "columnas": [
+                  {
+                    "ancho": 4,
+                    "contenido": "Prof. (m)",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "A (mm)",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "B (mm)",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "A (mm)",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "B (mm)",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "A (mm)",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "B (mm)",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "A (mm)",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "B (mm)",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "A (mm)",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "B (mm)",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "A (mm)",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "B (mm)",
+                    "formato": {
+                      "fuente": "Roboto",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "center",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": 3,
+                "tipo": "autorrelleno",
+                "num_columnas": 13,
+                "alto_fila": 0.5,
+                "estilo": {
+                  "fuente": "Aptos",
+                  "tamano": 6
+                },
+                "columnas": [
+                  {
+                    "ancho": 4,
+                    "contenido": "depth",
+                    "formato": {
+                      "fuente": "Aptos",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "right",
+                      "negrita": true
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "columna_incli_json",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "fecha": {
+                          "ref": "contexto",
+                          "clave": "fecha_lect_6"
+                        },
+                        "clave": {
+                          "ref": "literal",
+                          "valor": "depth"
+                        },
+                        "decimales": {
+                          "ref": "literal",
+                          "valor": 2
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "desp_a_1",
+                    "formato": {
+                      "fuente": "Aptos",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "right",
+                      "negrita": false,
+                      "ajustar_texto": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "columna_incli_json",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "fecha": {
+                          "ref": "contexto",
+                          "clave": "fecha_lect_1"
+                        },
+                        "clave": {
+                          "ref": "literal",
+                          "valor": "desp_a"
+                        },
+                        "decimales": {
+                          "ref": "literal",
+                          "valor": 2
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "desp_b_1",
+                    "formato": {
+                      "fuente": "Aptos",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "right",
+                      "negrita": false,
+                      "ajustar_texto": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "columna_incli_json",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "fecha": {
+                          "ref": "contexto",
+                          "clave": "fecha_lect_1"
+                        },
+                        "clave": {
+                          "ref": "literal",
+                          "valor": "desp_b"
+                        },
+                        "decimales": {
+                          "ref": "literal",
+                          "valor": 2
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "desp_a_2",
+                    "formato": {
+                      "fuente": "Aptos",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "right",
+                      "negrita": false,
+                      "ajustar_texto": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "columna_incli_json",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "fecha": {
+                          "ref": "contexto",
+                          "clave": "fecha_lect_2"
+                        },
+                        "clave": {
+                          "ref": "literal",
+                          "valor": "desp_a"
+                        },
+                        "decimales": {
+                          "ref": "literal",
+                          "valor": 2
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "desp_b_2",
+                    "formato": {
+                      "fuente": "Aptos",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "right",
+                      "negrita": false,
+                      "ajustar_texto": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "columna_incli_json",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "fecha": {
+                          "ref": "contexto",
+                          "clave": "fecha_lect_2"
+                        },
+                        "clave": {
+                          "ref": "literal",
+                          "valor": "desp_b"
+                        },
+                        "decimales": {
+                          "ref": "literal",
+                          "valor": 2
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "desp_a_3",
+                    "formato": {
+                      "fuente": "Aptos",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "right",
+                      "negrita": false,
+                      "ajustar_texto": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "columna_incli_json",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "fecha": {
+                          "ref": "contexto",
+                          "clave": "fecha_lect_3"
+                        },
+                        "clave": {
+                          "ref": "literal",
+                          "valor": "desp_a"
+                        },
+                        "decimales": {
+                          "ref": "literal",
+                          "valor": 2
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "desp_b_3",
+                    "formato": {
+                      "fuente": "Aptos",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "right",
+                      "negrita": false,
+                      "ajustar_texto": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "columna_incli_json",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "fecha": {
+                          "ref": "contexto",
+                          "clave": "fecha_lect_3"
+                        },
+                        "clave": {
+                          "ref": "literal",
+                          "valor": "desp_b"
+                        },
+                        "decimales": {
+                          "ref": "literal",
+                          "valor": 2
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "desp_a_4",
+                    "formato": {
+                      "fuente": "Aptos",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "right",
+                      "negrita": false,
+                      "ajustar_texto": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "columna_incli_json",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "fecha": {
+                          "ref": "contexto",
+                          "clave": "fecha_lect_4"
+                        },
+                        "clave": {
+                          "ref": "literal",
+                          "valor": "desp_a"
+                        },
+                        "decimales": {
+                          "ref": "literal",
+                          "valor": 2
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "desp_b_4",
+                    "formato": {
+                      "fuente": "Aptos",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "right",
+                      "negrita": false,
+                      "ajustar_texto": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "columna_incli_json",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "fecha": {
+                          "ref": "contexto",
+                          "clave": "fecha_lect_4"
+                        },
+                        "clave": {
+                          "ref": "literal",
+                          "valor": "desp_b"
+                        },
+                        "decimales": {
+                          "ref": "literal",
+                          "valor": 2
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "desp_a_5",
+                    "formato": {
+                      "fuente": "Aptos",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "right",
+                      "negrita": false,
+                      "ajustar_texto": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "columna_incli_json",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "fecha": {
+                          "ref": "contexto",
+                          "clave": "fecha_lect_5"
+                        },
+                        "clave": {
+                          "ref": "literal",
+                          "valor": "desp_a"
+                        },
+                        "decimales": {
+                          "ref": "literal",
+                          "valor": 2
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "desp_b_5",
+                    "formato": {
+                      "fuente": "Aptos",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "right",
+                      "negrita": false,
+                      "ajustar_texto": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "columna_incli_json",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "fecha": {
+                          "ref": "contexto",
+                          "clave": "fecha_lect_5"
+                        },
+                        "clave": {
+                          "ref": "literal",
+                          "valor": "desp_b"
+                        },
+                        "decimales": {
+                          "ref": "literal",
+                          "valor": 2
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "desp_a_6",
+                    "formato": {
+                      "fuente": "Aptos",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "right",
+                      "negrita": false,
+                      "ajustar_texto": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "columna_incli_json",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "fecha": {
+                          "ref": "contexto",
+                          "clave": "fecha_lect_6"
+                        },
+                        "clave": {
+                          "ref": "literal",
+                          "valor": "desp_a"
+                        },
+                        "decimales": {
+                          "ref": "literal",
+                          "valor": 2
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ancho": 8,
+                    "contenido": "desp_b_6",
+                    "formato": {
+                      "fuente": "Aptos",
+                      "tamano": 6,
+                      "color_texto": "#000000",
+                      "color_fondo": "#ffffff",
+                      "alineacion": "right",
+                      "negrita": false,
+                      "ajustar_texto": false
+                    },
+                    "bordes": {
+                      "superior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "inferior": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "izquierdo": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      },
+                      "derecho": {
+                        "activo": true,
+                        "grosor": 1,
+                        "color": "#000000"
+                      }
+                    },
+                    "origen": {
+                      "tipo": "funcion",
+                      "funcion": "columna_incli_json",
+                      "parametros": {
+                        "sensor": {
+                          "ref": "contexto",
+                          "clave": "$CURRENT"
+                        },
+                        "fecha": {
+                          "ref": "contexto",
+                          "clave": "fecha_lect_6"
+                        },
+                        "clave": {
+                          "ref": "literal",
+                          "valor": "desp_b"
+                        },
+                        "decimales": {
+                          "ref": "literal",
+                          "valor": 2
+                        }
+                      }
+                    }
+                  }
+                ],
+                "configuracion_dinamica": {
+                  "sombreado_alterno": true,
+                  "color_par": "#ffffff",
+                  "color_impar": "#f8fafc"
+                }
+              }
+            ],
+            "plantilla": "tabla_inclis_6_lecturas_v3"
+          },
+          "grupo": {
+            "nombre": "Tabla_inclis_6_lecturas",
+            "color": "#cccccc"
+          }
+        },
+        "el_1784000000001_p2title": {
+          "tipo": "texto",
+          "geometria": {
+            "x": 1.5,
+            "y": 3.4,
+            "ancho": 18,
+            "alto": 0.6
+          },
+          "estilo": {
+            "color": "#0F172A",
+            "tamano": 11,
+            "textAlign": "left",
+            "fontFamily": "Roboto",
+            "negrita": "normal"
+          },
+          "contenido": {
+            "texto": "Accumulated displacement — {{$CURRENT}}"
+          },
+          "metadata": {
+            "zIndex": 10,
+            "visible": true,
+            "nombre": "Titulo_p2"
+          },
+          "id": "el_1784000000001_p2title",
+          "editable": true
+        }
+      },
+      "configuracion": {
+        "orientacion": "portrait",
+        "seccion": "sec_1781765187076_6x73hs"
+      }
+    }
+  },
+  "configuracion": {
+    "nombre_plantilla": "Incli_vertical_00_iter_5",
+    "num_paginas": 2,
+    "engine": "html",
+    "version": "0.0"
+  },
+  "secciones": {
+    "sec_1781765187076_6x73hs": {
+      "nombre": "Sección 1",
+      "encabezado": {
+        "alto": 3,
+        "elementos": {
+          "el_1775133488235_tpiyvgz2r": {
+            "tipo": "texto",
+            "geometria": {
+              "x": 2.037792894935752,
+              "y": 1.081103552532124,
+              "ancho": 7,
+              "alto": 0.8
+            },
+            "estilo": {
+              "color": "#0F172A",
+              "tamano": 16,
+              "textAlign": "left",
+              "fontFamily": "Roboto",
+              "negrita": "bold"
+            },
+            "contenido": {
+              "texto": "Project: Rozmarin"
+            },
+            "metadata": {
+              "zIndex": 2,
+              "visible": true,
+              "nombre": "OBRA"
+            },
+            "id": "el_1775133488235_tpiyvgz2r",
+            "editable": true,
+            "grupo": {
+              "nombre": "Encabezado_vertical",
+              "color": "#cccccc"
+            }
+          },
+          "el_1775133577518_404tb1y3h": {
+            "tipo": "texto",
+            "geometria": {
+              "x": 2,
+              "y": 1.8,
+              "ancho": 10.5,
+              "alto": 0.6
+            },
+            "estilo": {
+              "color": "#475569",
+              "tamano": 10,
+              "textAlign": "left",
+              "fontFamily": "Roboto"
+            },
+            "contenido": {
+              "texto": "D-Wall inclinometers"
+            },
+            "metadata": {
+              "zIndex": 3,
+              "visible": true,
+              "nombre": "PROJECTE"
+            },
+            "id": "el_1775133577518_404tb1y3h",
+            "editable": true,
+            "grupo": {
+              "nombre": "Encabezado_vertical",
+              "color": "#cccccc"
+            }
+          },
+          "el_1775133819101_vcsvkxbrh": {
+            "tipo": "texto",
+            "geometria": {
+              "x": 14,
+              "y": 1.1,
+              "ancho": 2.6,
+              "alto": 0.8
+            },
+            "estilo": {
+              "color": "#0F172A",
+              "tamano": 9,
+              "textAlign": "right",
+              "fontFamily": "Roboto",
+              "negrita": "bold"
+            },
+            "contenido": {
+              "texto": "Consultant:"
+            },
+            "metadata": {
+              "zIndex": 4,
+              "visible": true,
+              "nombre": "Texto Consultora"
+            },
+            "id": "el_1775133819101_vcsvkxbrh",
+            "editable": true,
+            "grupo": {
+              "nombre": "Encabezado_vertical",
+              "color": "#cccccc"
+            }
+          },
+          "el_1775133859211_woy1fgccv": {
+            "tipo": "texto",
+            "geometria": {
+              "x": 16.5,
+              "y": 1.1,
+              "ancho": 3.4,
+              "alto": 0.8
+            },
+            "estilo": {
+              "color": "#475569",
+              "tamano": 9,
+              "textAlign": "left",
+              "fontFamily": "Roboto"
+            },
+            "contenido": {
+              "texto": "A.R. Monitoring"
+            },
+            "metadata": {
+              "zIndex": 5,
+              "visible": true,
+              "nombre": "Empresa"
+            },
+            "id": "el_1775133859211_woy1fgccv",
+            "editable": true,
+            "grupo": {
+              "nombre": "Encabezado_vertical",
+              "color": "#cccccc"
+            }
+          },
+          "el_1775133974633_y6iv9c4ae": {
+            "tipo": "imagen",
+            "geometria": {
+              "x": 15,
+              "y": 2,
+              "ancho": 4.7,
+              "alto": 1.3
+            },
+            "estilo": {},
+            "contenido": {
+              "src": ""
+            },
+            "metadata": {
+              "zIndex": 6,
+              "visible": true,
+              "nombre": "Imagen Logo"
+            },
+            "id": "el_1775133974633_y6iv9c4ae",
+            "imagen_config": {
+              "marco": {
+                "borde_ancho": 0,
+                "borde_color": "#e2e8f0",
+                "borde_radio": 0,
+                "fondo": "transparent"
+              },
+              "posicion": "center",
+              "ajuste": "contain",
+              "modo": "dinamica"
+            },
+            "grupo": {
+              "nombre": "Encabezado_vertical",
+              "color": "#cccccc"
+            }
+          },
+          "el_1775133329289_zqqaakqsi": {
+            "tipo": "rectangulo",
+            "geometria": {
+              "x": 1.5,
+              "y": 1,
+              "ancho": 18.5,
+              "alto": 2.5
+            },
+            "estilo": {
+              "backgroundColor": "#ffffff",
+              "borderWidth": 1.5,
+              "borderColor": "#e2e8f0",
+              "radio_borde": 8,
+              "color_relleno": "#ffffff",
+              "color": "#9a9996",
+              "color_borde": "#e2e8f0"
+            },
+            "contenido": {},
+            "metadata": {
+              "zIndex": 1,
+              "visible": true,
+              "nombre": "Rectangulo Encabezado"
+            },
+            "id": "el_1775133329289_zqqaakqsi",
+            "grupo": {
+              "nombre": "Encabezado_vertical",
+              "color": "#cccccc"
+            }
+          },
+          "el_1783206555364_63qkkhewo": {
+            "tipo": "texto",
+            "geometria": {
+              "x": 2,
+              "y": 2.5,
+              "ancho": 7.910052910052911,
+              "alto": 0.5238095238095238
+            },
+            "estilo": {
+              "color": "#000000",
+              "tamano": 14,
+              "textAlign": "left",
+              "fontFamily": "Roboto"
+            },
+            "contenido": {
+              "texto": "Sensor — {{$CURRENT}}"
+            },
+            "metadata": {
+              "zIndex": 12,
+              "visible": true,
+              "nombre": "Texto hewo"
+            },
+            "id": "el_1783206555364_63qkkhewo"
+          }
+        }
+      },
+      "pie": {
+        "alto": 1.5,
+        "elementos": {
+          "el_1775134201671_h0ob6ihds": {
+            "tipo": "texto",
+            "geometria": {
+              "x": 1.5,
+              "y": 28.626455026455027,
+              "ancho": 5,
+              "alto": 1
+            },
+            "estilo": {
+              "color": "#64748B",
+              "tamano": 8,
+              "textAlign": "left",
+              "fontFamily": "Roboto"
+            },
+            "contenido": {
+              "texto": "Ref: ##"
+            },
+            "metadata": {
+              "zIndex": 8,
+              "visible": true,
+              "nombre": "CLAU"
+            },
+            "id": "el_1775134201671_h0ob6ihds",
+            "editable": true,
+            "grupo": {
+              "nombre": "Pie_vertical",
+              "color": "#cccccc"
+            }
+          },
+          "el_1775134079730_8skfsgeep": {
+            "tipo": "linea",
+            "geometria": {
+              "x": 1.5,
+              "y": 28.5,
+              "ancho": 18,
+              "alto": 0
+            },
+            "estilo": {
+              "borderColor": "#e2e8f0",
+              "borderWidth": 1.5,
+              "color": "#e2e8f0",
+              "color_borde": "transparent",
+              "grosor_borde": 1.5
+            },
+            "contenido": {},
+            "metadata": {
+              "zIndex": 7,
+              "visible": true,
+              "nombre": "Linea Pie"
+            },
+            "id": "el_1775134079730_8skfsgeep",
+            "configuracion": {
+              "x1": 1.5,
+              "y1": 28.5,
+              "x2": 19.5,
+              "y2": 28.5,
+              "color": "#e2e8f0",
+              "grosor": 1.5
+            },
+            "grupo": {
+              "nombre": "Pie_vertical",
+              "color": "#cccccc"
+            }
+          },
+          "el_1783166837325_pbwre0111": {
+            "tipo": "texto",
+            "geometria": {
+              "x": 15,
+              "y": 28.6,
+              "ancho": 6,
+              "alto": 1
+            },
+            "estilo": {
+              "color": "#64748B",
+              "tamano": 8,
+              "textAlign": "left",
+              "fontFamily": "Roboto",
+              "alineacion_h": "left"
+            },
+            "contenido": {
+              "texto": "Page {{num_pagina}} of {{total_paginas}}"
+            },
+            "metadata": {
+              "zIndex": 9,
+              "visible": true,
+              "nombre": "Numeracion_pagina"
+            },
+            "id": "el_1783166837325_pbwre0111",
+            "editable": true,
+            "grupo": {
+              "nombre": "Pie_vertical",
+              "color": "#cccccc"
+            }
+          }
+        }
+      }
+    }
+  },
+  "engine": "html",
+  "selectedIds": [
+    "el_ficha_tecnica_iter5"
+  ]
+}

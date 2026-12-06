@@ -1,3 +1,6 @@
+# ARCHIVADO el 2026-12-06 desde utils/funciones_configuracion_plantilla.py (sprint S1, limpieza de residuos del editor).
+# Sin importadores en código vivo. No se importa desde la app: solo referencia histórica.
+# Recuperable también en el tag v1.0-pre-poda-reportlab.
 #utils\funciones_configuracion_plantilla
 
 # utils/funciones_configuracion_plantilla.py

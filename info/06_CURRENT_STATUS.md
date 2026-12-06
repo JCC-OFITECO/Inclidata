@@ -17,6 +17,7 @@ Hito: migración completa al motor HTML/Playwright, eliminación del editor visu
 |---|---|
 | Motor HTML/Playwright | `engines/html_engine.py` + `utils/report_engine.py` trasplantados y operativos |
 | Eliminación del editor | `pages/editor_plantilla.py`, `pages/editor_visual.py`, `dash_component_editor` eliminados |
+| Limpieza de residuos del editor (S1, 2026-12-06) | `utils/funciones_grupos.py`, `utils/funciones_configuracion_plantilla.py` y `scripts/migrate_assets.py` archivados en `info/legacy/` (sin importadores en código vivo). `pages/info.py` ya no anuncia el editor: remite a Maketator. Las funciones de escritura de `utils/asset_manager.py` quedan sin llamadores en código vivo. |
 | ReportLab retirado | Fuera de `requirements.txt` y del código vivo; archivado en `info/legacy/` |
 | Puente json_inclis | Escritura al subir sensor; lectura por motor HTML y funciones de tabla |
 | Refactorización Fase 1-3 | Limpieza, separación de layouts, extracción a utils |

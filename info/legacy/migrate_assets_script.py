@@ -1,3 +1,6 @@
+# ARCHIVADO el 2026-12-06 desde scripts/migrate_assets.py (sprint S1, limpieza de residuos del editor).
+# Sin importadores en código vivo. No se importa desde la app: solo referencia histórica.
+# Recuperable también en el tag v1.0-pre-poda-reportlab.
 #!/usr/bin/env python3
 """
 Migración one-shot: mueve imágenes de carpetas assets/ por plantilla/grupo

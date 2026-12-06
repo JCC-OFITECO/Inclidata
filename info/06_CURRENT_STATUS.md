@@ -18,6 +18,7 @@ Hito: migración completa al motor HTML/Playwright, eliminación del editor visu
 | Motor HTML/Playwright | `engines/html_engine.py` + `utils/report_engine.py` trasplantados y operativos |
 | Eliminación del editor | `pages/editor_plantilla.py`, `pages/editor_visual.py`, `dash_component_editor` eliminados |
 | Limpieza de residuos del editor (S1, 2026-12-06) | `utils/funciones_grupos.py`, `utils/funciones_configuracion_plantilla.py` y `scripts/migrate_assets.py` archivados en `info/legacy/` (sin importadores en código vivo). `pages/info.py` ya no anuncia el editor: remite a Maketator. Las funciones de escritura de `utils/asset_manager.py` quedan sin llamadores en código vivo. |
+| pandas 3 y versiones fijadas (S2, 2026-12-06) | `requirements.txt` pasa de mínimos (`>=`) a versiones fijadas (`==`): dash 4.4.1, dash-mantine-components 2.8.0, dash-ag-grid 35.3.0, plotly 6.9.0, pandas 3.0.5, numpy 2.5.2, más pyarrow 25.0.1. Se retira el tope `pandas<3.0`. Sin cambios de código. Verificado frente al entorno anterior: 84 tests, 5 layouts, HTML del informe (captura idéntica píxel a píxel) y prueba de humo en navegador. Pendiente de validar en Windows: generación de un PDF real y registro de cambios al editar celdas en Correcciones. |
 | ReportLab retirado | Fuera de `requirements.txt` y del código vivo; archivado en `info/legacy/` |
 | Puente json_inclis | Escritura al subir sensor; lectura por motor HTML y funciones de tabla |
 | Refactorización Fase 1-3 | Limpieza, separación de layouts, extracción a utils |

@@ -1,41 +1,48 @@
 # IncliData - Dependencias del Proyecto
-# Última actualización: 2026-04-26
+# Última actualización: 2026-12-06 (sprint S2: pandas 3 y versiones fijadas)
+#
+# Versiones FIJADAS (==). El conjunto se verificó junto: 84 tests, construcción de
+# los 5 layouts, HTML del informe y prueba de humo en navegador. Para subir una
+# versión, cambiarla aquí y repetir esa verificación; no instalar "lo último".
+# Las versiones de dash, dash-mantine-components, dash-ag-grid, plotly, pandas,
+# numpy, openpyxl y pyarrow coinciden con las de Inclidata_IPI.
 
 # Framework web
-dash>=4.0.0
-dash-mantine-components>=2.5.1
-dash-bootstrap-components>=2.0.4
-dash-ag-grid>=33.3.3
-dash-iconify>=0.1.2
-dash-daq>=0.6.0
+dash==4.4.1
+dash-mantine-components==2.8.0
+dash-bootstrap-components==2.0.4
+dash-ag-grid==35.3.0
+dash-iconify==0.1.2
+dash-daq==0.6.0
 
 # Visualización
-plotly>=6.5.2
-matplotlib>=3.10.8
+plotly==6.9.0
+matplotlib==3.10.8
 
 # Procesamiento de datos
-pandas>=2.3.3,<3.0.0  # Pandas 3.0 tiene breaking changes, mantener en 2.x
-numpy>=2.4.1
-scipy>=1.17.0
+pandas==3.0.5
+numpy==2.5.2
+scipy==1.17.0
+pyarrow==25.0.1  # pandas 3 lo usa para las columnas de texto; además lo necesitará el módulo IPI (Parquet)
 
 # Generación de PDF
-playwright>=1.61.0
+playwright==1.61.0  # tras instalar: playwright install chromium
 
 # Procesamiento de imágenes
-Pillow>=12.1.0
+Pillow==12.1.0
 
 # Validación de datos
-pydantic>=2.0.0
-sqlmodel>=0.0.39  # solo para satisfacer import condicional de html_engine (stub, ver models/server.py)
+pydantic==2.12.5
+sqlmodel==0.0.39  # solo para satisfacer import condicional de html_engine (stub, ver models/server.py)
 
 # Utilidades
-requests>=2.32.5
-openpyxl>=3.1.5
-XlsxWriter>=3.2.9
-icecream>=2.1.10
+requests==2.32.5
+openpyxl==3.1.5
+XlsxWriter==3.2.9
+icecream==2.1.10
 
 # Windows
 pywin32>=311; platform_system == "Windows"
 
 # Testing
-pytest>=8.0.0
+pytest==9.2.0

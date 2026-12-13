@@ -8,10 +8,10 @@ import logging
 
 import dash
 import dash_mantine_components as dmc
-from dash import ALL, Input, Output, State, html
+from dash import ALL, Input, Output, State, dcc, html
 
-from pages.lotes_layout import filas_tabla
-from utils import lotes
+from pages.lotes_layout import filas_historial, filas_tabla, filas_tareas
+from utils import lotes, lotes_programador
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +42,10 @@ def _vista_progreso(estado: dict | None):
             html.Ul([html.Li(f"{r['informe']}: {r['detalle']}") for r in fallos],
                     style={"margin": 0, "paddingLeft": "1.2rem"}),
             "red", f"{len(fallos)} con error"), style={"marginTop": "0.5rem"}))
+    if estado.get("correo"):
+        enviado = estado["correo"].startswith("Correo enviado")
+        hijos.append(html.Div(_aviso(estado["correo"], "green" if enviado else "orange"),
+                              style={"marginTop": "0.5rem"}))
     return hijos
 
 
@@ -127,31 +131,128 @@ def register_callbacks(app):
         [Output("lotes-intervalo", "disabled", allow_duplicate=True),
          Output("lotes-progreso", "children", allow_duplicate=True)],
         Input("lotes-generar", "n_clicks"),
-        State("lotes-tabla", "selectedRows"),
+        [State("lotes-tabla", "selectedRows"),
+         State("lotes-entrega", "value"),
+         State("lotes-destinatarios", "value")],
         prevent_initial_call=True,
     )
-    def lotes_generar(n_clicks, seleccion):
+    def lotes_generar(n_clicks, seleccion, entrega, destinatarios):
         """Lanza en segundo plano la generación de los informes marcados."""
         if not n_clicks:
             return dash.no_update, dash.no_update
         if not seleccion:
             return dash.no_update, _aviso("Marca antes los informes que quieres generar.", "orange")
-        if not lotes.lanzar([fila["id"] for fila in seleccion]):
+        entrega = entrega or "carpeta"
+        direcciones = []
+        if entrega == "correo":
+            from utils import mailer
+            try:
+                direcciones = lotes.validar_destinatarios(destinatarios)
+            except lotes.LoteError as exc:
+                return dash.no_update, _aviso(str(exc), "orange")
+            if not direcciones:
+                return dash.no_update, _aviso("Escribe al menos un destinatario para enviar por correo.", "orange")
+            if not mailer.smtp_configurado():
+                return dash.no_update, _aviso(
+                    "El correo no está configurado en este equipo (archivo .env). Elige otra forma de entrega.",
+                    "orange")
+        if not lotes.lanzar([fila["id"] for fila in seleccion], entrega=entrega, destinatarios=direcciones):
             return False, _aviso("Ya hay un lote generándose. Espera a que termine.", "orange")
         return False, _vista_progreso(lotes.estado())
 
     @app.callback(
         [Output("lotes-progreso", "children", allow_duplicate=True),
          Output("lotes-intervalo", "disabled", allow_duplicate=True),
-         Output("lotes-tabla", "rowData", allow_duplicate=True)],
+         Output("lotes-tabla", "rowData", allow_duplicate=True),
+         Output("lotes-historial", "rowData", allow_duplicate=True),
+         Output("lotes-descarga", "data"),
+         Output("lotes-descargado", "data")],
         Input("lotes-intervalo", "n_intervals"),
+        State("lotes-descargado", "data"),
         prevent_initial_call=True,
     )
-    def lotes_seguir_progreso(_n):
-        """Refresca el avance; al terminar detiene el sondeo y actualiza la tabla."""
+    def lotes_seguir_progreso(_n, ya_descargado):
+        """Refresca el avance; al terminar detiene el sondeo, actualiza las tablas y entrega la descarga."""
+        nada = dash.no_update
         estado = lotes.estado()
         if not estado:
-            return dash.no_update, True, dash.no_update
+            return nada, True, nada, nada, nada, nada
         if estado["fase"] == "en curso":
-            return _vista_progreso(estado), False, dash.no_update
-        return _vista_progreso(estado), True, filas_tabla(lotes.cargar_informes())
+            return _vista_progreso(estado), False, nada, nada, nada, nada
+        descarga, marca = nada, nada
+        if estado.get("descarga") and ya_descargado != estado["id"]:
+            descarga, marca = dcc.send_file(estado["descarga"]), estado["id"]
+        return (_vista_progreso(estado), True, filas_tabla(lotes.cargar_informes()),
+                filas_historial(lotes.cargar_historial()), descarga, marca)
+
+    @app.callback(
+        [Output("lotes-tareas", "rowData", allow_duplicate=True),
+         Output("lotes-tarea-aviso", "children", allow_duplicate=True)],
+        Input("lotes-tarea-anadir", "n_clicks"),
+        [State("lotes-tarea-nombre", "value"),
+         State("lotes-tarea-dias", "value"),
+         State("lotes-tarea-hora", "value"),
+         State("lotes-tarea-destinatarios", "value"),
+         State("lotes-tabla", "selectedRows")],
+        prevent_initial_call=True,
+    )
+    def lotes_programar_tarea(n_clicks, nombre, dias, hora, destinatarios, seleccion):
+        """Crea una tarea semanal con los informes marcados en la tabla."""
+        if not n_clicks:
+            return dash.no_update, dash.no_update
+        try:
+            tarea = lotes_programador.nueva_tarea(
+                nombre or "", [fila["id"] for fila in seleccion or []], dias, hora or "", destinatarios)
+        except lotes.LoteError as exc:
+            return dash.no_update, _aviso(str(exc), "orange")
+        tareas = lotes_programador.anadir_tarea(tarea)
+        return filas_tareas(tareas), _aviso(
+            f"Programada '{tarea['nombre']}' con {len(tarea['informes'])} informe(s).", "green")
+
+    @app.callback(
+        [Output("lotes-tareas", "rowData", allow_duplicate=True),
+         Output("lotes-tareas", "selectedRows", allow_duplicate=True),
+         Output("lotes-tarea-aviso", "children", allow_duplicate=True)],
+        [Input("lotes-tarea-pausar", "n_clicks"),
+         Input("lotes-tarea-eliminar", "n_clicks")],
+        State("lotes-tareas", "selectedRows"),
+        prevent_initial_call=True,
+    )
+    def lotes_gestionar_tareas(_pausar, _eliminar, seleccion):
+        """Pausa, reanuda o elimina las tareas marcadas."""
+        if not dash.ctx.triggered_id:
+            return dash.no_update, dash.no_update, dash.no_update
+        if not seleccion:
+            return dash.no_update, dash.no_update, _aviso("Marca antes una tarea en la tabla.", "orange")
+        ids = [fila["id"] for fila in seleccion]
+        if dash.ctx.triggered_id == "lotes-tarea-eliminar":
+            return filas_tareas(lotes_programador.eliminar_tareas(ids)), [], []
+        return filas_tareas(lotes_programador.cambiar_activa(ids)), [], []
+
+    @app.callback(
+        Output("lotes-historial", "rowData", allow_duplicate=True),
+        Input("lotes-historial-actualizar", "n_clicks"),
+        prevent_initial_call=True,
+    )
+    def lotes_actualizar_historial(_n):
+        """Vuelve a leer el historial (por ejemplo, tras una ejecución programada)."""
+        return filas_historial(lotes.cargar_historial())
+
+    @app.callback(
+        [Output("lotes-historial-descarga", "data"),
+         Output("lotes-historial-aviso", "children")],
+        Input("lotes-historial-descargar", "n_clicks"),
+        State("lotes-historial", "selectedRows"),
+        prevent_initial_call=True,
+    )
+    def lotes_descargar_ejecucion(n_clicks, seleccion):
+        """Descarga los PDF de una ejecución del historial, si siguen en el servidor."""
+        if not n_clicks:
+            return dash.no_update, dash.no_update
+        if not seleccion:
+            return dash.no_update, _aviso("Marca antes una ejecución del historial.", "orange")
+        paquete = lotes.paquete_de_ejecucion(seleccion[0]["id"])
+        if paquete is None:
+            return dash.no_update, _aviso(
+                "Los informes de esa ejecución ya no están en el servidor.", "orange")
+        return dcc.send_file(str(paquete)), []

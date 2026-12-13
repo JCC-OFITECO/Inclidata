@@ -199,7 +199,9 @@ Registro de decisiones relevantes. Formato: **Estado** / **Decisión** / **Motiv
 
 Paso 2 hecho: página `/lotes`. Cada informe del lote es un sensor de `data/`, una plantilla, sus imágenes dinámicas, el número de últimas campañas y la carpeta de salida; la campaña seleccionada es siempre la última activa al generar. La lista se guarda en `lotes/informes.json` y los PDF van por defecto a `informes/` (ninguna de las dos carpetas se versiona). No hay base de datos. La generación corre en un hilo, un lote a la vez, y un informe que falla no detiene el resto.
 
-**Fuente:** `utils/generar_informe.py`; `utils/lotes.py`; `pages/lotes.py`; `pages/lotes_layout.py`; `tests/test_generar_informe.py`; `tests/test_lotes.py`.
+Paso 3 hecho: entrega, programador e historial. Al generar un lote se elige la entrega: descargarlo al terminar (un PDF, o un `.zip` si son varios), enviarlo por correo o solo guardarlo en el servidor; los PDF quedan siempre en su carpeta. El correo usa `utils/mailer.py`, copia literal del de Maketator (mismas variables `SMTP_*` en `.env`); hasta 20 informes va un PDF por mensaje, y si son más se agrupan en `.zip`. Las tareas programadas son semanales (días y hora local del servidor), se guardan en `lotes/tareas.json` y las revisa cada 30 s un hilo de la propia aplicación (`utils/lotes_programador.py`), arrancado desde `app.py`. No se recuperan ejecuciones perdidas: un turno que se pasa más de 10 minutos queda anotado como no realizado. Cada ejecución, manual o programada, se anota en `lotes/historial.json` (últimas 500) y sus PDF se pueden volver a descargar mientras sigan en disco. Pendiente de decidir: limpieza automática de la carpeta de informes.
+
+**Fuente:** `utils/generar_informe.py`; `utils/lotes.py`; `utils/lotes_programador.py`; `utils/mailer.py`; `pages/lotes.py`; `pages/lotes_layout.py`; `tests/test_generar_informe.py`; `tests/test_lotes.py`; `tests/test_lotes_programador.py`; `tests/test_mailer.py`.
 
 ---
 

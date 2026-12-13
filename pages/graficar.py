@@ -1638,6 +1638,12 @@ def register_callbacks(app):
             with open(ruta_json, 'r', encoding='utf-8') as file:
                 data_json = json.load(file)
 
+            # Las imágenes de la plantilla se guardan con ruta relativa a su carpeta
+            # (assets/...). El render desde estado no conoce esa carpeta, así que aquí,
+            # solo en memoria, se convierten en rutas absolutas para que el motor las pinte.
+            from utils.paquete_plantillas import absolutizar_imagenes
+            absolutizar_imagenes(data_json, ruta_json.parent)
+
             # Normalizar estructura si no tiene 'paginas' (caso plantillas simples como encabezados)
             if "paginas" not in data_json and "elementos" in data_json:
                 print(f"Normalizando estructura plana para plantilla: {nombre_plantilla}")

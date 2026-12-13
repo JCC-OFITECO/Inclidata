@@ -159,6 +159,20 @@ Registro de decisiones relevantes. Formato: **Estado** / **Decisión** / **Motiv
 
 ---
 
+## DEC-012 — Las plantillas llegan de Maketator en paquetes (`.zip` con manifiesto)
+
+**Estado:** Aprobada (2026-12-13, decisión del usuario; primero el lado IncliData)
+
+**Decisión:** Las plantillas diseñadas en Maketator se llevan a IncliData en un paquete `.zip` con `manifest.json`, `plantilla/{nombre}.json` y `plantilla/assets/` (imágenes estáticas). El importador es `utils/paquete_plantillas.py` (consola: `python -m utils.paquete_plantillas inspeccionar|importar|crear`). El formato (versión 1) está descrito en el docstring de ese módulo.
+
+**Motivo:** IncliData debe funcionar de forma autónoma, con su propio motor y sus plantillas en disco. Hasta ahora las plantillas se copiaban a mano y sin sus imágenes.
+
+**Consecuencia:** El paquete nunca transporta código: declara qué scripts necesita y el importador rechaza la plantilla si esta instalación no los tiene (hay que re-trasplantar el motor antes). Solo motor `html` (DEC-010). El JSON se instala sin modificar en `biblioteca_plantillas/html/{nombre}/`; no se sobrescribe una plantilla existente sin pedirlo. Se validan rutas, tipos de archivo, tamaños y sumas SHA-256. Al cargar una plantilla en Graficar, las rutas de imagen relativas a su carpeta se convierten en absolutas solo en memoria (`absolutizar_imagenes`), porque el motor no las resuelve cuando renderiza desde estado; el motor no se toca. Pendiente: exportador en Maketator, importación desde la interfaz, y las imágenes en modo dinámico (el motor las busca en `images/` según `context["imagenes_dinamicas"]`, que IncliData todavía no rellena). El contrato `_migracion/CONTRATO_motor_maketador.md` no se ha modificado; el formato del paquete se incorporará a él cuando se coordine con Maketator.
+
+**Fuente:** Sprint S6; `utils/paquete_plantillas.py`; `tests/test_paquete_plantillas.py`.
+
+---
+
 ## Pendiente de confirmar (desde `ESTUDIO_impresion_independiente.md §7`)
 
 Las siguientes preguntas del estudio no tienen evidencia de resolución explícita:

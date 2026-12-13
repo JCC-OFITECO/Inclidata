@@ -27,7 +27,7 @@ info/legacy/    Código archivado: motor ReportLab, editor, funciones legacy
 ## Responsabilidades por módulo
 
 ### `app.py`
-Punto de entrada único. Inicializa Dash, define el layout de sidebar + contenido, registra los 5 items de navegación y delega el registro de callbacks a cada página con `modulo.register_callbacks(app)`. Gestiona el modo oscuro (switch + CSS variables). Arranca en modo estable o dev según `INCLIDATA_DEBUG`.
+Punto de entrada único. Inicializa Dash, define el layout de sidebar + contenido, registra los 6 items de navegación (incluido `/ipi`) y delega el registro de callbacks a cada página con `modulo.register_callbacks(app)`. Gestiona el modo oscuro (switch + CSS variables). Arranca en modo estable o dev según `INCLIDATA_DEBUG`.
 
 ### `pages/`
 
@@ -58,6 +58,19 @@ Punto de entrada único. Inicializa Dash, define el layout de sidebar + contenid
 | `dev_logging.py` | Monkey-patch de logging de callbacks; activo con `DEBUG_CALLBACKS=1` |
 | `cell_function_registry.py` | Carga dinámica de funciones de celda de tablas en plantillas |
 | `rutas.py` | Centralización de rutas del sistema de archivos |
+
+### Módulo IPI (vertical aislado, DEC-011)
+Inclinómetros automáticos en cadena. Trasplantado de Inclidata_IPI; no comparte stores, callbacks ni datos con el resto de páginas.
+
+| Archivo | Responsabilidad |
+|---|---|
+| `pages/ipi_layout.py` | Solo layout de `/ipi` |
+| `pages/ipi.py` | Solo callbacks (`register_callbacks(app)`); ids con prefijo `ipi-` |
+| `utils/ipi_store.py` | Acceso a datos: `ipi_data/{sensor_id}/meta.db` (SQLite WAL) y Parquet de lecturas y cálculo |
+| `utils/ipi_calc.py` | Cálculo guardado y su vigencia (huella + contadores de revisión) |
+| `utils/ipi_trabajos.py`, `utils/renormalizar.py` | Trabajos en segundo plano (regenerar, renormalizar) |
+| `utils/funciones_ipi.py` | Cálculo ángulo a desplazamiento y figuras Plotly |
+| `utils/funciones_importar_ipi.py`, `utils/funciones_importar_sigap.py`, `utils/ipi_conexiones.py` | Importación desde fichero `.dat` y desde SIGAP (MySQL) |
 
 ### `engines/`
 

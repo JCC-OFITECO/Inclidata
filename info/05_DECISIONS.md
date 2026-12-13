@@ -145,6 +145,20 @@ Registro de decisiones relevantes. Formato: **Estado** / **Decisión** / **Motiv
 
 ---
 
+## DEC-011 — Módulo IPI integrado como vertical aislado (`/ipi`)
+
+**Estado:** Aprobada (2026-12-06, decisión del usuario)
+
+**Decisión:** La gestión de inclinómetros automáticos (IPI), desarrollada como prueba de concepto en el repositorio Inclidata_IPI, entra en IncliData como módulo vertical aislado: página `/ipi`, con sus propios archivos (`pages/ipi.py`, `pages/ipi_layout.py`, `utils/ipi_*.py`, `utils/funciones_ipi.py`, `utils/funciones_importar_ipi.py`, `utils/funciones_importar_sigap.py`, `utils/renormalizar.py`) copiados literalmente desde Inclidata_IPI `db42578`, sin su historial git. Se mantienen dos almacenes: sensores manuales en JSON (`data/`, `json_inclis/`) y sensores IPI en `ipi_data/{sensor_id}/` (SQLite + Parquet).
+
+**Motivo:** El PoC se diseñó para trasplantarse copiando carpetas (ids con prefijo `ipi-`, sin dependencias de las páginas de IncliData). Unificar los dos almacenes es un trabajo aparte y no es necesario para que ambos convivan.
+
+**Consecuencia:** `app.py` añade la entrada de menú, la ruta y el registro de callbacks, y amplía `exclude_patterns` con los archivos que IPI escribe en runtime. `requirements.txt` añade `pymysql` (importación desde SIGAP, import diferido). `ipi_data/` no se versiona (contiene datos y `conexiones.json` con credenciales). El módulo IPI no usa el motor PDF: la impresión de IPI queda para un sprint posterior. Reglas del módulo, heredadas del PoC: ningún dato de lectura entra en stores Dash; todos los ids llevan prefijo `ipi-`; series temporales con `go.Scattergl`; NULL distinto de 0; SQLite por `sqlite3` sin ORM. El diseño detallado sigue documentado en el repositorio Inclidata_IPI (`CONTEXT.md`, `info/APRENDIZAJES.md`).
+
+**Fuente:** Sprint S5; Inclidata_IPI `db42578`; `info/APRENDIZAJES.md` de Inclidata_IPI, sección "Plan de reintegración en IncliData".
+
+---
+
 ## Pendiente de confirmar (desde `ESTUDIO_impresion_independiente.md §7`)
 
 Las siguientes preguntas del estudio no tienen evidencia de resolución explícita:

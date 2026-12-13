@@ -64,6 +64,8 @@ Punto de entrada único. Inicializa Dash, define el layout de sidebar + contenid
 
 `utils/generar_informe.py` genera el PDF de un sensor con una plantilla: sustituye `$CURRENT`, construye el contexto del contrato §2.2 y llama a la fachada del motor. Lo usan el diálogo de informe de Graficar y la consola, sin navegador (DEC-014).
 
+`utils/lotes.py` guarda la lista de informes del lote (`lotes/informes.json`) y los genera en un hilo llamando a `utils/generar_informe.py`; no importa Dash. La página `/lotes` (`pages/lotes_layout.py` y `pages/lotes.py`, ids con prefijo `lotes-`) solo pinta la tabla y sigue el avance con un `dcc.Interval`.
+
 ### Módulo IPI (vertical aislado, DEC-011)
 Inclinómetros automáticos en cadena. Trasplantado de Inclidata_IPI; no comparte stores, callbacks ni datos con el resto de páginas.
 

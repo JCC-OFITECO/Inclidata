@@ -23,6 +23,8 @@ from pages import (
     info,
     ipi,
     ipi_layout,
+    lotes,
+    lotes_layout,
 )
 from utils import funciones_comunes as utils
 
@@ -86,6 +88,7 @@ NAV_ITEMS = [
     {"label": "Correcciones",      "href": "/correcciones",      "icon": "lucide:wrench"},
     {"label": "Importar umbrales", "href": "/importar_umbrales", "icon": "lucide:alert-triangle"},
     {"label": "IPI",               "href": "/ipi",               "icon": "lucide:activity"},
+    {"label": "Lotes",             "href": "/lotes",             "icon": "lucide:layers"},
 ]
 
 sidebar = html.Div(
@@ -173,6 +176,7 @@ def render_page_content(pathname: str):
         "/correcciones":     correcciones.layout,
         "/importar_umbrales": importar_umbrales.layout,
         "/ipi":              ipi_layout.layout,
+        "/lotes":            lotes_layout.layout,
     }
     if pathname in routes:
         return routes[pathname]()
@@ -188,6 +192,7 @@ graficar.register_callbacks(app)
 correcciones.register_callbacks(app)
 importar_umbrales.register_callbacks(app)
 ipi.register_callbacks(app)  # módulo IPI (trasplantado de Inclidata_IPI; ids con prefijo ipi-)
+lotes.register_callbacks(app)  # impresión por lotes (ids con prefijo lotes-)
 
 
 if __name__ == "__main__":
@@ -218,13 +223,14 @@ if __name__ == "__main__":
     apply_callback_logging(app)
 
     # CRITICO: en modo dev, exclude_patterns evita que el reloader reinicie el servidor cuando la app
-    # escribe archivos en runtime (json_inclis, ipi_data, logs). Sin esto, los callbacks en vuelo mueren con
+    # escribe archivos en runtime (json_inclis, ipi_data, lotes, logs). Sin esto, los callbacks en vuelo mueren con
     # 'server did not respond'. Ver CONTEXT.md.
     modo_dev = os.environ.get("INCLIDATA_DEBUG") == "1"
     if modo_dev:
         app.run(debug=True, dev_tools_hot_reload=False, port=8051,
                 exclude_patterns=["*json_inclis*", "*.log", "*.pdf", "*vista_previa*",
                                    "*_assets/registry.json*",
-                                   "*ipi_data*", "*.parquet", "*.db", "*.db-wal", "*.db-shm"])
+                                   "*ipi_data*", "*.parquet", "*.db", "*.db-wal", "*.db-shm",
+                                   "*informes.json", "*informes.tmp"])
     else:
         app.run(debug=False, use_reloader=False, port=8051)

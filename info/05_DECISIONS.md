@@ -197,7 +197,9 @@ Registro de decisiones relevantes. Formato: **Estado** / **Decisión** / **Motiv
 
 **Consecuencia:** Paso 1 hecho: `utils/generar_informe.py` reúne la sustitución de `$CURRENT`, el contexto del contrato §2.2 y la llamada al motor; lo usan `pages/graficar.py` y la consola (`python -m utils.generar_informe SENSOR.json PLANTILLA salida.pdf`). El motor y el contrato no se tocan. Las plantillas siguen llegando de Maketator por paquete (DEC-012). Para la impresión desatendida los JSON de sensor deben estar en una carpeta del servidor. Los sensores IPI quedan fuera hasta que exista su proyección a PDF. El vínculo de datos por API con Maketator queda aparcado.
 
-**Fuente:** `utils/generar_informe.py`; `tests/test_generar_informe.py`.
+Paso 2 hecho: página `/lotes`. Cada informe del lote es un sensor de `data/`, una plantilla, sus imágenes dinámicas, el número de últimas campañas y la carpeta de salida; la campaña seleccionada es siempre la última activa al generar. La lista se guarda en `lotes/informes.json` y los PDF van por defecto a `informes/` (ninguna de las dos carpetas se versiona). No hay base de datos. La generación corre en un hilo, un lote a la vez, y un informe que falla no detiene el resto.
+
+**Fuente:** `utils/generar_informe.py`; `utils/lotes.py`; `pages/lotes.py`; `pages/lotes_layout.py`; `tests/test_generar_informe.py`; `tests/test_lotes.py`.
 
 ---
 

@@ -12,7 +12,8 @@ usa ``utils.generar_informe`` y no toca el motor.
 
 Entrega de un lote: los PDF quedan siempre en su carpeta de salida. Además se
 puede pedir un paquete para descargar desde el navegador (``"descarga"``) o el
-envío por correo (``"correo"``, con ``utils/mailer.py``).
+envío por correo (``"correo"``, con ``utils/mailer.py``). Con ``unir`` los
+informes del lote se entregan juntos en un único PDF.
 
 Sin imports de Dash: este módulo lo usan la página Lotes y, más adelante, el
 programador.
@@ -194,12 +195,13 @@ def generar_uno(informe: dict) -> Path:
 
 def lanzar(ids: list[str], archivo: Path | None = None, *, origen: str = "manual",
            tarea: str | None = None, entrega: str = "carpeta",
-           destinatarios: list[str] | None = None) -> bool:
+           destinatarios: list[str] | None = None, unir: bool = False) -> bool:
     """Genera en segundo plano los informes indicados, uno tras otro.
 
     ``entrega``: ``"carpeta"`` (solo se guardan), ``"descarga"`` (además se prepara
     un paquete para bajarlo desde el navegador) o ``"correo"`` (además se envían a
-    ``destinatarios``). ``origen`` y ``tarea`` se anotan en el historial.
+    ``destinatarios``). Con ``unir`` la descarga o el correo llevan un único PDF
+    con todos los informes. ``origen`` y ``tarea`` se anotan en el historial.
 
     Devuelve False si ya hay un lote en curso o si ningún id existe.
     """
@@ -226,6 +228,8 @@ def lanzar(ids: list[str], archivo: Path | None = None, *, origen: str = "manual
             "tarea": tarea,
             "entrega": entrega,
             "destinatarios": list(destinatarios or []),
+            "unir": bool(unir),
+            "unido": None,
             "descarga": None,
             "correo": None,
         }
@@ -275,15 +279,25 @@ def _ejecutar(informes: list[dict], archivo: Path | None) -> None:
         copia = dict(_trabajo)
         copia["resultados"] = list(_trabajo["resultados"])
     pdfs = [Path(r["detalle"]) for r in copia["resultados"] if r["ok"]]
-    descarga, correo = None, None
+    descarga, correo, unido, aviso = None, None, None, None
+    marca = datetime.now().strftime("%Y%m%d_%H%M%S")
+    if copia["unir"] and len(pdfs) > 1:
+        try:
+            unido = unir_pdfs(pdfs, SALIDA_POR_DEFECTO / nombre_unido(copia.get("tarea"), marca))
+        except Exception as exc:
+            logger.exception("Lote: no se pudieron unir los PDF")
+            aviso = f"No se pudieron unir los informes en un único PDF ({exc}); se entregan separados."
+    copia["unido"] = str(unido) if unido else None
     try:
         if copia["entrega"] == "descarga" and pdfs:
-            descarga = str(empaquetar(pdfs, f"lote_{datetime.now().strftime('%Y%m%d_%H%M%S')}")[0])
+            descarga = str(unido or empaquetar(pdfs, f"lote_{marca}")[0])
         elif copia["entrega"] == "correo":
             correo = enviar_por_correo(copia)
     except Exception as exc:
         logger.exception("Lote: fallo en la entrega")
         correo = f"Fallo en la entrega: {exc}"
+    if aviso:
+        correo = f"{aviso} {correo}" if correo else aviso
 
     fin = datetime.now().isoformat(timespec="seconds")
     try:
@@ -294,12 +308,14 @@ def _ejecutar(informes: list[dict], archivo: Path | None) -> None:
             "fallos": [{"informe": r["informe"], "detalle": r["detalle"]}
                        for r in copia["resultados"] if not r["ok"]],
             "archivos": [str(p) for p in pdfs],
+            "unido": copia["unido"],
             "entrega": copia["entrega"], "destinatarios": copia["destinatarios"],
             "correo": correo, "nota": None,
         })
     except Exception:
         logger.exception("Lote: no se pudo anotar la ejecución en el historial")
     with _lock_trabajo:
+        _trabajo["unido"] = copia["unido"]
         _trabajo["descarga"] = descarga
         _trabajo["correo"] = correo
         _trabajo["fase"] = "terminado"
@@ -387,17 +403,75 @@ def enviar_por_correo(trabajo: dict) -> str:
     if fallos:
         cuerpo += "\nNo se pudieron generar:\n" + "".join(
             f"- {r['informe']}: {r['detalle']}\n" for r in fallos)
-    # Hasta MAX_PARTES informes, un correo por PDF (igual que Maketator). Si son
-    # más, se agrupan en zip para no superar ese número de correos.
-    partes = pdfs
-    if len(pdfs) > mailer.MAX_PARTES:
-        partes = empaquetar(pdfs, f"lote_{datetime.now().strftime('%Y%m%d_%H%M%S')}", LIMITE_ADJUNTO_BYTES)
-    enviadas, total = mailer.enviar_lote(
-        destinatarios, f"IncliData: {titulo} ({fecha})", cuerpo, [str(p) for p in partes],
-        ruta_aviso=str(SALIDA_POR_DEFECTO))
-    if total and enviadas == total:
-        return f"Correo enviado a {', '.join(destinatarios)} ({enviadas} mensaje(s))."
-    return f"Correo incompleto: {enviadas} de {total} mensaje(s) enviados. Revisa el registro de la aplicación."
+    unido = trabajo.get("unido")
+    adjuntos = [Path(unido)] if unido and Path(unido).is_file() else pdfs
+    grupos, grandes = agrupar_por_tamano(adjuntos, LIMITE_ADJUNTO_BYTES)
+    if grandes:
+        cuerpo += ("\nNo se adjuntan por superar el tamaño que admite el correo "
+                   "(se pueden descargar desde el historial de Lotes):\n"
+                   + "".join(f"- {p.name}\n" for p in grandes))
+    asunto = f"IncliData: {titulo} ({fecha})"
+    grupos = grupos or [[]]  # sin adjuntos se envía igualmente el aviso
+    enviados = 0
+    for numero, grupo in enumerate(grupos, start=1):
+        if mailer.enviar(destinatarios, mailer.resolver_parte(asunto, numero, len(grupos), anexar=True),
+                         cuerpo, [str(p) for p in grupo]):
+            enviados += 1
+    if enviados == len(grupos):
+        return f"Correo enviado a {', '.join(destinatarios)} ({enviados} mensaje(s))."
+    return (f"Correo incompleto: {enviados} de {len(grupos)} mensaje(s) enviados. "
+            "Revisa el registro de la aplicación.")
+
+
+def agrupar_por_tamano(archivos: list[Path], limite_bytes: int) -> tuple[list[list[Path]], list[Path]]:
+    """Reparte los archivos en grupos que no superen el límite, conservando el orden.
+
+    Devuelve ``(grupos, grandes)``; ``grandes`` son los que no caben ni solos.
+    """
+    grupos: list[list[Path]] = []
+    grandes: list[Path] = []
+    ocupado = 0
+    for archivo in archivos:
+        archivo = Path(archivo)
+        if not archivo.is_file():
+            continue
+        peso = archivo.stat().st_size
+        if peso > limite_bytes:
+            grandes.append(archivo)
+            continue
+        if not grupos or ocupado + peso > limite_bytes:
+            grupos.append([])
+            ocupado = 0
+        grupos[-1].append(archivo)
+        ocupado += peso
+    return grupos, grandes
+
+
+def nombre_unido(tarea: str | None, marca: str) -> str:
+    """Nombre del PDF único de un lote: ``{tarea o 'lote'}_{marca}.pdf``."""
+    base = re.sub(r'[\\/:*?"<>|\s]+', "_", tarea or "lote").strip("_") or "lote"
+    return f"{base}_{marca}.pdf"
+
+
+def unir_pdfs(pdfs: list[Path], destino: Path) -> Path:
+    """Une varios PDF en uno, en el orden dado, y comprueba el número de páginas."""
+    from pypdf import PdfReader, PdfWriter
+
+    lectores = [PdfReader(str(p)) for p in pdfs]  # se mantienen vivos hasta escribir
+    esperadas = sum(len(lector.pages) for lector in lectores)
+    escritor = PdfWriter()
+    for lector in lectores:
+        escritor.append(lector)
+    destino = Path(destino)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    with open(destino, "wb") as salida:
+        escritor.write(salida)
+    escritor.close()
+    paginas = len(PdfReader(str(destino)).pages)
+    if paginas != esperadas:
+        destino.unlink(missing_ok=True)
+        raise RuntimeError(f"el PDF unido tiene {paginas} páginas y se esperaban {esperadas}")
+    return destino
 
 
 # ── Historial de ejecuciones ──────────────────────────────────────────────────
@@ -444,6 +518,9 @@ def paquete_de_ejecucion(ejecucion_id: str) -> Path | None:
     """Paquete descargable con los PDF de una ejecución del historial que sigan en disco."""
     for ejecucion in cargar_historial():
         if ejecucion.get("id") == ejecucion_id:
+            unido = ejecucion.get("unido")
+            if unido and Path(unido).is_file():
+                return Path(unido)
             partes = empaquetar([Path(a) for a in ejecucion.get("archivos") or []], f"lote_{ejecucion_id}")
             return partes[0] if partes else None
     return None

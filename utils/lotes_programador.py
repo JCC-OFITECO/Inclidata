@@ -62,9 +62,8 @@ def guardar_tareas(tareas: list[dict], archivo: Path | None = None) -> None:
     os.replace(temporal, archivo)
 
 
-def nueva_tarea(nombre: str, informes: list[str], dias: list, hora: str,
-                destinatarios=None, ahora: datetime | None = None) -> dict:
-    """Valida los datos y devuelve una tarea nueva, sin guardarla."""
+def _validar(nombre: str, informes: list[str], dias: list, hora: str, destinatarios) -> dict:
+    """Valida y normaliza los datos comunes de una tarea."""
     if not isinstance(nombre, str) or not nombre.strip():
         raise lotes.LoteError("Pon un nombre a la tarea.")
     informes = [i for i in (informes or []) if i]
@@ -79,21 +78,55 @@ def nueva_tarea(nombre: str, informes: list[str], dias: list, hora: str,
     coincide = re.fullmatch(r"(\d{1,2}):(\d{2})(?::\d{2})?", (hora or "").strip())
     if not coincide or int(coincide.group(1)) > 23 or int(coincide.group(2)) > 59:
         raise lotes.LoteError("La hora debe tener la forma HH:MM.")
-    tarea = {
-        "id": uuid.uuid4().hex[:10],
+    return {
         "nombre": nombre.strip(),
         "informes": informes,
         "dias": dias,
         "hora": f"{int(coincide.group(1)):02d}:{coincide.group(2)}",
         "destinatarios": lotes.validar_destinatarios(destinatarios),
+    }
+
+
+def _marcar_turno_actual(tarea: dict, ahora: datetime) -> None:
+    """Da por atendido el último turno ya pasado, para que no cuente como perdido."""
+    turno = turno_debido(tarea, ahora)
+    tarea["ultimo_turno"] = turno.isoformat(timespec="minutes") if turno else None
+
+
+def nueva_tarea(nombre: str, informes: list[str], dias: list, hora: str,
+                destinatarios=None, ahora: datetime | None = None, unir: bool = False) -> dict:
+    """Valida los datos y devuelve una tarea nueva, sin guardarla."""
+    ahora = ahora or datetime.now()
+    tarea = {
+        "id": uuid.uuid4().hex[:10],
+        **_validar(nombre, informes, dias, hora, destinatarios),
+        "unir": bool(unir),
         "activa": True,
-        "creada_en": (ahora or datetime.now()).isoformat(timespec="seconds"),
+        "creada_en": ahora.isoformat(timespec="seconds"),
         "ultimo_turno": None,
     }
-    # Los turnos anteriores a la creación no cuentan como perdidos.
-    turno = turno_debido(tarea, ahora or datetime.now())
-    tarea["ultimo_turno"] = turno.isoformat(timespec="minutes") if turno else None
+    _marcar_turno_actual(tarea, ahora)
     return tarea
+
+
+def actualizar_tarea(tarea_id: str, nombre: str, informes: list[str] | None, dias: list, hora: str,
+                     destinatarios=None, unir: bool = False, archivo: Path | None = None,
+                     ahora: datetime | None = None) -> list[dict]:
+    """Cambia los datos de una tarea existente y devuelve la lista resultante.
+
+    Si ``informes`` viene vacío se conservan los que ya tenía. Al cambiar el
+    horario, los turnos anteriores al cambio no cuentan como perdidos.
+    """
+    with _lock:
+        tareas = cargar_tareas(archivo)
+        tarea = next((t for t in tareas if t["id"] == tarea_id), None)
+        if tarea is None:
+            raise lotes.LoteError("La tarea que estabas editando ya no existe.")
+        tarea.update(_validar(nombre, informes or tarea.get("informes"), dias, hora, destinatarios))
+        tarea["unir"] = bool(unir)
+        _marcar_turno_actual(tarea, ahora or datetime.now())
+        guardar_tareas(tareas, archivo)
+        return tareas
 
 
 def anadir_tarea(tarea: dict, archivo: Path | None = None) -> list[dict]:
@@ -123,8 +156,7 @@ def cambiar_activa(ids: list[str], archivo: Path | None = None, ahora: datetime 
             if tarea["id"] in cambiar:
                 tarea["activa"] = not tarea.get("activa", True)
                 if tarea["activa"]:  # al reanudar, lo ocurrido durante la pausa no cuenta como perdido
-                    turno = turno_debido(tarea, ahora or datetime.now())
-                    tarea["ultimo_turno"] = turno.isoformat(timespec="minutes") if turno else None
+                    _marcar_turno_actual(tarea, ahora or datetime.now())
         guardar_tareas(tareas, archivo)
         return tareas
 
@@ -188,7 +220,8 @@ def revisar(ahora: datetime | None = None, archivo: Path | None = None) -> None:
                 destinatarios = tarea.get("destinatarios") or []
                 lanzado = lotes.lanzar(
                     tarea.get("informes") or [], origen="programada", tarea=tarea["nombre"],
-                    entrega="correo" if destinatarios else "carpeta", destinatarios=destinatarios)
+                    entrega="correo" if destinatarios else "carpeta", destinatarios=destinatarios,
+                    unir=bool(tarea.get("unir")))
                 if not lanzado:
                     if lotes.en_curso():
                         continue  # hay otro lote; se reintenta en la siguiente revisión

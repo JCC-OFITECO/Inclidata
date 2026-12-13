@@ -54,3 +54,7 @@ debug_bias.json
 
 # PDF de pruebas en la raíz
 /*.pdf
+
+# Impresión por lotes: lista de informes definida en cada equipo y PDF generados
+lotes/
+informes/

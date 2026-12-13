@@ -1,0 +1,157 @@
+"""
+Callbacks de la página Lotes (impresión por lotes). El layout está en pages/lotes_layout.py.
+
+Los callbacks son ligeros: la lista de informes y la generación viven en utils/lotes.py.
+La generación corre en un hilo; la página la sigue con un dcc.Interval.
+"""
+import logging
+
+import dash
+import dash_mantine_components as dmc
+from dash import ALL, Input, Output, State, html
+
+from pages.lotes_layout import filas_tabla
+from utils import lotes
+
+logger = logging.getLogger(__name__)
+
+
+def _aviso(texto: str, color: str, titulo: str | None = None):
+    return dmc.Alert(texto, title=titulo, color=color, radius="md")
+
+
+def _vista_progreso(estado: dict | None):
+    """Barra de avance mientras se genera y resumen al terminar."""
+    if not estado:
+        return []
+    total, hechos = estado["total"], estado["hechos"]
+    if estado["fase"] == "en curso":
+        return [
+            dmc.Text(f"Generando {min(hechos + 1, total)} de {total}: {estado.get('actual') or ''}", size="sm", mb=4),
+            dmc.Progress(value=100 * hechos / total if total else 0, animated=True),
+        ]
+    fallos = [r for r in estado["resultados"] if not r["ok"]]
+    correctos = [r for r in estado["resultados"] if r["ok"]]
+    hijos = []
+    if correctos:
+        hijos.append(_aviso(
+            html.Ul([html.Li(r["detalle"]) for r in correctos], style={"margin": 0, "paddingLeft": "1.2rem"}),
+            "green", f"{len(correctos)} de {total} informes generados"))
+    if fallos:
+        hijos.append(html.Div(_aviso(
+            html.Ul([html.Li(f"{r['informe']}: {r['detalle']}") for r in fallos],
+                    style={"margin": 0, "paddingLeft": "1.2rem"}),
+            "red", f"{len(fallos)} con error"), style={"marginTop": "0.5rem"}))
+    return hijos
+
+
+def register_callbacks(app):
+    """Registra los callbacks de la página Lotes."""
+
+    @app.callback(
+        Output("lotes-imagenes", "children"),
+        Input("lotes-plantilla", "value"),
+    )
+    def lotes_pintar_selectores_imagenes(nombre_plantilla):
+        """Un selector por cada hueco de imagen dinámica (logo) de la plantilla elegida."""
+        if not nombre_plantilla:
+            return []
+        from utils.generar_informe import InformeError, cargar_plantilla
+        from utils.imagenes_informe import huecos_dinamicos, listar_imagenes
+        try:
+            huecos = huecos_dinamicos(cargar_plantilla(nombre_plantilla))
+        except InformeError as exc:
+            return _aviso(str(exc), "red")
+        except Exception as exc:
+            logger.exception("No se pudo leer la plantilla %s", nombre_plantilla)
+            return _aviso(f"No se pudo leer la plantilla: {exc}", "red")
+        if not huecos:
+            return []
+        disponibles = listar_imagenes()
+        return dmc.Grid([
+            dmc.GridCol(dmc.Select(
+                id={"type": "lotes-imagen", "elemento": hueco["id"]},
+                label=f"Imagen: {hueco['nombre']} ({hueco['ubicacion']})",
+                data=disponibles, clearable=True, searchable=True,
+                placeholder="Sin imagen" if disponibles else "No hay imágenes en images/",
+            ), span=3)
+            for hueco in huecos
+        ], gutter="md")
+
+    @app.callback(
+        [Output("lotes-tabla", "rowData", allow_duplicate=True),
+         Output("lotes-aviso-alta", "children")],
+        Input("lotes-anadir", "n_clicks"),
+        [State("lotes-sensor", "value"),
+         State("lotes-plantilla", "value"),
+         State("lotes-ultimas", "value"),
+         State("lotes-carpeta", "value"),
+         State({"type": "lotes-imagen", "elemento": ALL}, "value"),
+         State({"type": "lotes-imagen", "elemento": ALL}, "id")],
+        prevent_initial_call=True,
+    )
+    def lotes_anadir_informe(n_clicks, sensor, plantilla, ultimas, carpeta, imagenes_valores, imagenes_ids):
+        """Valida y guarda un informe nuevo en la lista."""
+        if not n_clicks:
+            return dash.no_update, dash.no_update
+        from utils.imagenes_informe import contexto_imagenes
+        try:
+            informe = lotes.nuevo_informe(
+                sensor or "", plantilla or "", ultimas_camp=ultimas,
+                imagenes=contexto_imagenes(imagenes_ids, imagenes_valores), carpeta_salida=carpeta)
+        except lotes.LoteError as exc:
+            return dash.no_update, _aviso(str(exc), "orange")
+        informes = lotes.anadir_informe(informe)
+        return filas_tabla(informes), _aviso(f"Añadido: {informe['sensor']} con {informe['plantilla']}.", "green")
+
+    @app.callback(
+        [Output("lotes-tabla", "rowData", allow_duplicate=True),
+         Output("lotes-tabla", "selectedRows", allow_duplicate=True),
+         Output("lotes-progreso", "children", allow_duplicate=True)],
+        Input("lotes-eliminar", "n_clicks"),
+        State("lotes-tabla", "selectedRows"),
+        prevent_initial_call=True,
+    )
+    def lotes_eliminar_informes(n_clicks, seleccion):
+        """Quita de la lista los informes marcados."""
+        if not n_clicks:
+            return dash.no_update, dash.no_update, dash.no_update
+        if not seleccion:
+            return dash.no_update, dash.no_update, _aviso("Marca antes los informes que quieres eliminar.", "orange")
+        if lotes.en_curso():
+            return dash.no_update, dash.no_update, _aviso("Espera a que termine el lote en curso.", "orange")
+        informes = lotes.eliminar_informes([fila["id"] for fila in seleccion])
+        return filas_tabla(informes), [], []
+
+    @app.callback(
+        [Output("lotes-intervalo", "disabled", allow_duplicate=True),
+         Output("lotes-progreso", "children", allow_duplicate=True)],
+        Input("lotes-generar", "n_clicks"),
+        State("lotes-tabla", "selectedRows"),
+        prevent_initial_call=True,
+    )
+    def lotes_generar(n_clicks, seleccion):
+        """Lanza en segundo plano la generación de los informes marcados."""
+        if not n_clicks:
+            return dash.no_update, dash.no_update
+        if not seleccion:
+            return dash.no_update, _aviso("Marca antes los informes que quieres generar.", "orange")
+        if not lotes.lanzar([fila["id"] for fila in seleccion]):
+            return False, _aviso("Ya hay un lote generándose. Espera a que termine.", "orange")
+        return False, _vista_progreso(lotes.estado())
+
+    @app.callback(
+        [Output("lotes-progreso", "children", allow_duplicate=True),
+         Output("lotes-intervalo", "disabled", allow_duplicate=True),
+         Output("lotes-tabla", "rowData", allow_duplicate=True)],
+        Input("lotes-intervalo", "n_intervals"),
+        prevent_initial_call=True,
+    )
+    def lotes_seguir_progreso(_n):
+        """Refresca el avance; al terminar detiene el sondeo y actualiza la tabla."""
+        estado = lotes.estado()
+        if not estado:
+            return dash.no_update, True, dash.no_update
+        if estado["fase"] == "en curso":
+            return _vista_progreso(estado), False, dash.no_update
+        return _vista_progreso(estado), True, filas_tabla(lotes.cargar_informes())

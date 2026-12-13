@@ -149,6 +149,15 @@ def renderizar_pdf(plantilla: dict, context: dict) -> bytes:
 
 # ── Impresión sin navegador ───────────────────────────────────────────────────
 
+def listar_plantillas() -> list[str]:
+    """Plantillas imprimibles: las mismas carpetas de ``biblioteca_plantillas/html`` que ofrece Graficar."""
+    carpeta = Path("biblioteca_plantillas") / "html"
+    if not carpeta.is_dir():
+        return []
+    return sorted((p.name for p in carpeta.iterdir() if p.is_dir() and (p / f"{p.name}.json").is_file()),
+                  key=str.lower)
+
+
 def cargar_plantilla(nombre_plantilla: str) -> dict:
     """Carga una plantilla de la biblioteca lista para imprimir, igual que la pantalla de Graficar."""
     from utils.paquete_plantillas import absolutizar_imagenes

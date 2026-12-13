@@ -125,7 +125,7 @@ Las plantillas de informe se diseñan en Maketator (editor eliminado de IncliDat
     Dev (INCLIDATA_DEBUG=1): debug=True, dev_tools_hot_reload=False, exclude_patterns=[...]
 
     exclude_patterns es CRÍTICO en modo dev: evita que el reloader reinicie el servidor cuando
-    la app escribe archivos en runtime (json_inclis, ipi_data, logs, registry.json). Sin esto los callbacks
+    la app escribe archivos en runtime (json_inclis, ipi_data, lotes, logs, registry.json). Sin esto los callbacks
     en vuelo mueren con "server did not respond".
 
 ---

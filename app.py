@@ -239,6 +239,7 @@ if __name__ == "__main__":
                                    "*_assets/registry.json*",
                                    "*ipi_data*", "*.parquet", "*.db", "*.db-wal", "*.db-shm",
                                    "*informes.json", "*informes.tmp", "*tareas.json", "*tareas.tmp",
-                                   "*historial.json", "*historial.tmp", "*.zip"])
+                                   "*historial.json", "*historial.tmp", "*.zip",
+                                   "*lotes*config.json", "*lotes*config.tmp"])
     else:
         app.run(debug=False, use_reloader=False, port=8051)

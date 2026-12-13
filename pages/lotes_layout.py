@@ -9,7 +9,7 @@ from dash import dcc, html
 from dash_ag_grid import AgGrid
 from dash_iconify import DashIconify
 
-from utils import lotes, lotes_programador, mailer
+from utils import lotes, lotes_limpieza, lotes_programador, mailer
 from utils.generar_informe import listar_plantillas
 
 TEXTO_PROGRAMAR = "Programar los informes marcados"
@@ -57,9 +57,9 @@ def filas_tareas(tareas: list[dict]) -> list[dict]:
             "nombre": tarea.get("nombre", ""),
             "informes": len(tarea.get("informes") or []),
             "dias": ", ".join(lotes_programador.DIAS[d][:3] for d in tarea.get("dias") or []),
-            "hora": tarea.get("hora", ""),
+            "hora": ", ".join(lotes_programador.horas_de(tarea)),
             "correo": ", ".join(tarea.get("destinatarios") or []),
-            "archivos": "Un único PDF" if tarea.get("unir") else "Separados",
+            "archivos": (tarea.get("nombre_archivo") or "Un único PDF") if tarea.get("unir") else "Separados",
             "estado": "Activa" if tarea.get("activa", True) else "En pausa",
             "proximo": proximo.strftime("%d/%m/%Y %H:%M") if proximo else "",
         })
@@ -96,6 +96,46 @@ def aviso_correo():
         "El envío por correo no está configurado en este equipo (faltan los datos SMTP en el archivo .env). "
         "Hasta entonces los informes se generan, pero no se envían.",
         color="orange", radius="md")
+
+
+def texto_ocupacion() -> str:
+    """Frase con lo que ocupan los informes guardados y el resultado de la última limpieza."""
+    numero, total = lotes_limpieza.ocupacion()
+    texto = f"Ahora hay {numero} archivo(s) guardados, {total / 1024 ** 2:.1f} MB."
+    ultima = lotes_limpieza.cargar_config().get("ultima")
+    if ultima:
+        texto += (f" Última limpieza: {_fecha(ultima.get('cuando'))}, {ultima.get('borrados', 0)} archivo(s) "
+                  f"borrados ({ultima.get('bytes', 0) / 1024 ** 2:.1f} MB).")
+    return texto
+
+
+def _tarjeta_limpieza():
+    config = lotes_limpieza.cargar_config()
+    return dmc.Card([
+        dmc.Text("Limpieza de informes guardados", fw=600),
+        dmc.Text(
+            "Los PDF y paquetes de la carpeta informes/ se borran solos una vez al día cuando superan la "
+            "antigüedad indicada. Si aun así la carpeta pasa del tope de tamaño, se borran los más antiguos "
+            "hasta volver a estar por debajo. Las carpetas de salida personalizadas no se tocan.",
+            size="sm", style={"color": "var(--id-text-muted)"}, mt=4, mb="sm"),
+        dmc.Grid([
+            dmc.GridCol(dmc.Switch(id="lotes-limpieza-activa", label="Limpieza automática diaria",
+                                   checked=bool(config["activa"])), span=3),
+            dmc.GridCol(dmc.NumberInput(id="lotes-limpieza-dias", label="Conservar durante (días)",
+                                        value=config["dias"], min=1, allowDecimal=False), span=3),
+            dmc.GridCol(dmc.NumberInput(id="lotes-limpieza-tope", label="Tope de tamaño (GB)",
+                                        value=config["tope_gb"], min=0.1, step=0.5, decimalScale=1), span=3),
+        ], gutter="md", align="flex-end"),
+        dmc.Group([
+            dmc.Button("Guardar configuración", id="lotes-limpieza-guardar",
+                       leftSection=DashIconify(icon="lucide:save", width=16)),
+            dmc.Button("Limpiar ahora", id="lotes-limpieza-ahora", variant="outline",
+                       leftSection=DashIconify(icon="lucide:eraser", width=16)),
+        ], mt="md", gap="xs"),
+        dmc.Text(texto_ocupacion(), id="lotes-limpieza-estado", size="sm", mt="sm",
+                 style={"color": "var(--id-text-muted)"}),
+        html.Div(id="lotes-limpieza-aviso", style={"marginTop": "0.5rem"}),
+    ], shadow="sm", radius="xl", className="id-card")
 
 
 def layout():
@@ -197,6 +237,11 @@ def layout():
                     id="lotes-destinatarios", label="Destinatarios (si se envía por correo)",
                     placeholder="nombre@empresa.com, otra@empresa.com",
                 ), span=4),
+                dmc.GridCol(dmc.TextInput(
+                    id="lotes-nombre-unido", label="Nombre del PDF único (opcional)",
+                    placeholder="Informe_inclinometros_{fecha}",
+                    description="Solo se usa con \"Todo en un único PDF\". {fecha} se sustituye por la fecha del día.",
+                ), span=5),
             ], gutter="md", mt="md", align="flex-end"),
             html.Div(id="lotes-progreso", style={"marginTop": "0.75rem"}),
             dcc.Download(id="lotes-descarga"),
@@ -219,14 +264,23 @@ def layout():
                     data=[{"value": str(i), "label": dia} for i, dia in enumerate(lotes_programador.DIAS)],
                     placeholder="Elige los días",
                 ), span=3),
-                dmc.GridCol(dmc.TimeInput(id="lotes-tarea-hora", label="Hora", value="08:00"), span=2),
+                dmc.GridCol(dmc.TextInput(
+                    id="lotes-tarea-horas", label="Horas (varias, separadas por comas)", value="08:00",
+                    placeholder="08:00, 14:00",
+                ), span=3),
                 dmc.GridCol(dmc.TextInput(
                     id="lotes-tarea-destinatarios", label="Enviar por correo a (opcional)",
                     placeholder="nombre@empresa.com",
-                ), span=4),
+                ), span=3),
             ], gutter="md"),
-            dmc.Switch(id="lotes-tarea-unir", label="Entregar todos los informes en un único PDF",
-                       checked=False, mt="md"),
+            dmc.Grid([
+                dmc.GridCol(dmc.Switch(id="lotes-tarea-unir", label="Entregar todos los informes en un único PDF",
+                                       checked=False), span=4),
+                dmc.GridCol(dmc.TextInput(
+                    id="lotes-tarea-nombre-unido", label="Nombre del PDF único (opcional)",
+                    placeholder="Informe_semanal_{fecha}",
+                ), span=4),
+            ], gutter="md", mt="sm", align="flex-end"),
             dcc.Store(id="lotes-tarea-editando"),
             dmc.Group([
                 dmc.Button(TEXTO_PROGRAMAR, id="lotes-tarea-anadir",
@@ -255,7 +309,7 @@ def layout():
                      "headerCheckboxSelection": True, "minWidth": 200},
                     {"headerName": "Informes", "field": "informes", "maxWidth": 110},
                     {"headerName": "Días", "field": "dias"},
-                    {"headerName": "Hora", "field": "hora", "maxWidth": 100},
+                    {"headerName": "Horas", "field": "hora", "tooltipField": "hora"},
                     {"headerName": "Correo", "field": "correo", "tooltipField": "correo"},
                     {"headerName": "Archivos", "field": "archivos", "maxWidth": 140},
                     {"headerName": "Estado", "field": "estado", "maxWidth": 120},
@@ -294,5 +348,7 @@ def layout():
                 ],
             ),
             dcc.Download(id="lotes-historial-descarga"),
-        ], shadow="sm", radius="xl", className="id-card"),
+        ], shadow="sm", radius="xl", className="id-card", mb="md"),
+
+        _tarjeta_limpieza(),
     ])

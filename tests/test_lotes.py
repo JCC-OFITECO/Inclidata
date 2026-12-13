@@ -21,6 +21,7 @@ def entorno(tmp_path, monkeypatch):
     monkeypatch.setattr(lotes, "SALIDA_POR_DEFECTO", tmp_path / "informes")
     monkeypatch.setattr(lotes, "ARCHIVO_HISTORIAL", tmp_path / "lotes" / "historial.json")
     monkeypatch.setattr(lotes, "PAQUETES_DIR", tmp_path / "informes" / "_paquetes")
+    monkeypatch.setattr(lotes, "UNIDOS_DIR", tmp_path / "informes" / "_unidos")
     monkeypatch.setattr(lotes, "_trabajo", None)
     llamadas = []
 
@@ -275,6 +276,10 @@ def test_unir_pdfs_conserva_todas_las_paginas(tmp_path):
     assert len(PdfReader(str(unido)).pages) == 5
     assert lotes.nombre_unido("Informe semanal: obra/1", "20261213_090000") == "Informe_semanal_obra_1_20261213_090000.pdf"
     assert lotes.nombre_unido(None, "m") == "lote_m.pdf"
+    # nombre elegido por el usuario
+    assert lotes.nombre_unido("T", "20261213_090000", "Informe L9 {fecha}.pdf") == "Informe L9 20261213.pdf"
+    assert lotes.nombre_unido("T", "20261213_090000", 'a/b:c*?.PDF') == "a_b_c.pdf"
+    assert lotes.nombre_unido("T", "20261213_090000", "   ") == "T_20261213_090000.pdf"
 
 
 def test_lote_unido_entrega_un_unico_pdf(entorno, tmp_path, monkeypatch):
@@ -305,6 +310,12 @@ def test_lote_unido_entrega_un_unico_pdf(entorno, tmp_path, monkeypatch):
     _esperar_fin()
     assert len(mensajes) == 1 and len(mensajes[0]["adjuntos"]) == 1
     assert mensajes[0]["adjuntos"][0] == lotes.estado()["unido"]
+
+    assert lotes.lanzar([a["id"], b["id"]], entrega="descarga", unir=True, nombre_archivo="Mi informe")
+    _esperar_fin()
+    from pathlib import Path
+    elegido = Path(lotes.estado()["descarga"])
+    assert elegido.name == "Mi informe.pdf" and elegido.parent.parent == lotes.UNIDOS_DIR
 
 
 def test_si_no_se_pueden_unir_se_entregan_separados(entorno, monkeypatch):

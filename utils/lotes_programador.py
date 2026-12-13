@@ -2,7 +2,7 @@
 Programador de lotes: tareas semanales que lanzan la generación de informes.
 
 Una tarea es un nombre, una selección de informes de la lista de Lotes, unos
-días de la semana y una hora local. Las tareas se guardan en
+días de la semana y una o varias horas locales. Las tareas se guardan en
 ``lotes/tareas.json`` (no versionado).
 
 Un hilo de la propia aplicación revisa cada 30 segundos si toca alguna. Solo
@@ -62,7 +62,32 @@ def guardar_tareas(tareas: list[dict], archivo: Path | None = None) -> None:
     os.replace(temporal, archivo)
 
 
-def _validar(nombre: str, informes: list[str], dias: list, hora: str, destinatarios) -> dict:
+def normalizar_horas(horas) -> list[str]:
+    """Convierte ``"8:00, 14:30"`` o una lista en ``["08:00", "14:30"]``, sin repetir y en orden."""
+    if isinstance(horas, (list, tuple)):
+        trozos = [str(h).strip() for h in horas]
+    else:
+        trozos = re.split(r"[,;\s]+", horas or "")
+    resultado = set()
+    for trozo in (t for t in trozos if t):
+        coincide = re.fullmatch(r"(\d{1,2}):(\d{2})(?::\d{2})?", trozo)
+        if not coincide or int(coincide.group(1)) > 23 or int(coincide.group(2)) > 59:
+            raise lotes.LoteError(f"Hora no válida: '{trozo}'. Usa la forma HH:MM.")
+        resultado.add(f"{int(coincide.group(1)):02d}:{coincide.group(2)}")
+    if not resultado:
+        raise lotes.LoteError("Indica al menos una hora, con la forma HH:MM.")
+    return sorted(resultado)
+
+
+def horas_de(tarea: dict) -> list[str]:
+    """Horas de una tarea. Admite las tareas antiguas, que guardaban una sola en ``hora``."""
+    horas = tarea.get("horas")
+    if isinstance(horas, list) and horas:
+        return [str(h) for h in horas]
+    return [tarea["hora"]] if tarea.get("hora") else []
+
+
+def _validar(nombre: str, informes: list[str], dias: list, hora, destinatarios) -> dict:
     """Valida y normaliza los datos comunes de una tarea."""
     if not isinstance(nombre, str) or not nombre.strip():
         raise lotes.LoteError("Pon un nombre a la tarea.")
@@ -75,14 +100,11 @@ def _validar(nombre: str, informes: list[str], dias: list, hora: str, destinatar
         raise lotes.LoteError("Días de la semana no válidos.") from exc
     if not dias or any(d < 0 or d > 6 for d in dias):
         raise lotes.LoteError("Elige al menos un día de la semana.")
-    coincide = re.fullmatch(r"(\d{1,2}):(\d{2})(?::\d{2})?", (hora or "").strip())
-    if not coincide or int(coincide.group(1)) > 23 or int(coincide.group(2)) > 59:
-        raise lotes.LoteError("La hora debe tener la forma HH:MM.")
     return {
         "nombre": nombre.strip(),
         "informes": informes,
         "dias": dias,
-        "hora": f"{int(coincide.group(1)):02d}:{coincide.group(2)}",
+        "horas": normalizar_horas(hora),
         "destinatarios": lotes.validar_destinatarios(destinatarios),
     }
 
@@ -93,14 +115,19 @@ def _marcar_turno_actual(tarea: dict, ahora: datetime) -> None:
     tarea["ultimo_turno"] = turno.isoformat(timespec="minutes") if turno else None
 
 
-def nueva_tarea(nombre: str, informes: list[str], dias: list, hora: str,
-                destinatarios=None, ahora: datetime | None = None, unir: bool = False) -> dict:
-    """Valida los datos y devuelve una tarea nueva, sin guardarla."""
+def nueva_tarea(nombre: str, informes: list[str], dias: list, hora,
+                destinatarios=None, ahora: datetime | None = None, unir: bool = False,
+                nombre_archivo: str | None = None) -> dict:
+    """Valida los datos y devuelve una tarea nueva, sin guardarla.
+
+    ``hora`` admite una o varias horas: ``"08:00"``, ``"08:00, 14:00"`` o una lista.
+    """
     ahora = ahora or datetime.now()
     tarea = {
         "id": uuid.uuid4().hex[:10],
         **_validar(nombre, informes, dias, hora, destinatarios),
         "unir": bool(unir),
+        "nombre_archivo": (nombre_archivo or "").strip(),
         "activa": True,
         "creada_en": ahora.isoformat(timespec="seconds"),
         "ultimo_turno": None,
@@ -109,9 +136,9 @@ def nueva_tarea(nombre: str, informes: list[str], dias: list, hora: str,
     return tarea
 
 
-def actualizar_tarea(tarea_id: str, nombre: str, informes: list[str] | None, dias: list, hora: str,
+def actualizar_tarea(tarea_id: str, nombre: str, informes: list[str] | None, dias: list, hora,
                      destinatarios=None, unir: bool = False, archivo: Path | None = None,
-                     ahora: datetime | None = None) -> list[dict]:
+                     ahora: datetime | None = None, nombre_archivo: str | None = None) -> list[dict]:
     """Cambia los datos de una tarea existente y devuelve la lista resultante.
 
     Si ``informes`` viene vacío se conservan los que ya tenía. Al cambiar el
@@ -123,7 +150,9 @@ def actualizar_tarea(tarea_id: str, nombre: str, informes: list[str] | None, dia
         if tarea is None:
             raise lotes.LoteError("La tarea que estabas editando ya no existe.")
         tarea.update(_validar(nombre, informes or tarea.get("informes"), dias, hora, destinatarios))
+        tarea.pop("hora", None)  # formato antiguo de una sola hora
         tarea["unir"] = bool(unir)
+        tarea["nombre_archivo"] = (nombre_archivo or "").strip()
         _marcar_turno_actual(tarea, ahora or datetime.now())
         guardar_tareas(tareas, archivo)
         return tareas
@@ -163,33 +192,45 @@ def cambiar_activa(ids: list[str], archivo: Path | None = None, ahora: datetime 
 
 # ── Cálculo de turnos ─────────────────────────────────────────────────────────
 
+def _horas_minutos(tarea: dict) -> list[tuple[int, int]]:
+    pares = []
+    for hora in horas_de(tarea):
+        try:
+            horas, minutos = (int(x) for x in hora.split(":")[:2])
+        except (ValueError, AttributeError):
+            continue
+        if 0 <= horas <= 23 and 0 <= minutos <= 59:
+            pares.append((horas, minutos))
+    return pares
+
+
 def turno_debido(tarea: dict, ahora: datetime) -> datetime | None:
     """Turno más reciente de la tarea que ya ha llegado (hora local), o None."""
-    try:
-        horas, minutos = (int(x) for x in tarea["hora"].split(":")[:2])
-    except (KeyError, ValueError, AttributeError):
-        return None
+    pares = _horas_minutos(tarea)
     dias = set(tarea.get("dias") or [])
     for atras in range(8):
         dia = ahora - timedelta(days=atras)
-        turno = dia.replace(hour=horas, minute=minutos, second=0, microsecond=0)
-        if dia.weekday() in dias and turno <= ahora:
-            return turno
+        if dia.weekday() not in dias:
+            continue
+        pasados = [t for t in (dia.replace(hour=h, minute=m, second=0, microsecond=0) for h, m in pares)
+                   if t <= ahora]
+        if pasados:
+            return max(pasados)
     return None
 
 
 def proximo_turno(tarea: dict, ahora: datetime) -> datetime | None:
-    """Siguiente turno futuro de la tarea, o None si no tiene días u hora válidos."""
-    try:
-        horas, minutos = (int(x) for x in tarea["hora"].split(":")[:2])
-    except (KeyError, ValueError, AttributeError):
-        return None
+    """Siguiente turno futuro de la tarea, o None si no tiene días u horas válidos."""
+    pares = _horas_minutos(tarea)
     dias = set(tarea.get("dias") or [])
     for adelante in range(8):
         dia = ahora + timedelta(days=adelante)
-        turno = dia.replace(hour=horas, minute=minutos, second=0, microsecond=0)
-        if dia.weekday() in dias and turno > ahora:
-            return turno
+        if dia.weekday() not in dias:
+            continue
+        futuros = [t for t in (dia.replace(hour=h, minute=m, second=0, microsecond=0) for h, m in pares)
+                   if t > ahora]
+        if futuros:
+            return min(futuros)
     return None
 
 
@@ -221,7 +262,7 @@ def revisar(ahora: datetime | None = None, archivo: Path | None = None) -> None:
                 lanzado = lotes.lanzar(
                     tarea.get("informes") or [], origen="programada", tarea=tarea["nombre"],
                     entrega="correo" if destinatarios else "carpeta", destinatarios=destinatarios,
-                    unir=bool(tarea.get("unir")))
+                    unir=bool(tarea.get("unir")), nombre_archivo=tarea.get("nombre_archivo") or None)
                 if not lanzado:
                     if lotes.en_curso():
                         continue  # hay otro lote; se reintenta en la siguiente revisión
@@ -236,11 +277,17 @@ def revisar(ahora: datetime | None = None, archivo: Path | None = None) -> None:
 
 
 def _bucle(parar: threading.Event) -> None:
+    from utils import lotes_limpieza
+
     while not parar.wait(INTERVALO_S):
         try:
             revisar()
         except Exception:
             logger.exception("Programador: fallo en la revisión de tareas")
+        try:
+            lotes_limpieza.limpiar_si_toca()
+        except Exception:
+            logger.exception("Programador: fallo en la limpieza de informes")
 
 
 def iniciar() -> bool:

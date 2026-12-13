@@ -59,6 +59,9 @@ Punto de entrada único. Inicializa Dash, define el layout de sidebar + contenid
 | `cell_function_registry.py` | Carga dinámica de funciones de celda de tablas en plantillas |
 | `rutas.py` | Centralización de rutas del sistema de archivos |
 
+### Paquetes de plantillas (DEC-012)
+`utils/paquete_plantillas.py` importa plantillas de Maketator desde un `.zip` con manifiesto (plantilla + imágenes estáticas, nunca código) y las instala en `biblioteca_plantillas/html/{nombre}/`. También expone `absolutizar_imagenes`, que Graficar usa al cargar una plantilla para que el motor encuentre sus imágenes.
+
 ### Módulo IPI (vertical aislado, DEC-011)
 Inclinómetros automáticos en cadena. Trasplantado de Inclidata_IPI; no comparte stores, callbacks ni datos con el resto de páginas.
 

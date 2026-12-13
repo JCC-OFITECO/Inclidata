@@ -10,8 +10,10 @@ import dash
 import dash_mantine_components as dmc
 from dash import ALL, Input, Output, State, dcc, html
 
-from pages.lotes_layout import TEXTO_GUARDAR, TEXTO_PROGRAMAR, filas_historial, filas_tabla, filas_tareas
-from utils import lotes, lotes_programador
+from pages.lotes_layout import (
+    TEXTO_GUARDAR, TEXTO_PROGRAMAR, filas_historial, filas_tabla, filas_tareas, texto_ocupacion,
+)
+from utils import lotes, lotes_limpieza, lotes_programador
 
 logger = logging.getLogger(__name__)
 
@@ -134,10 +136,11 @@ def register_callbacks(app):
         [State("lotes-tabla", "selectedRows"),
          State("lotes-entrega", "value"),
          State("lotes-destinatarios", "value"),
-         State("lotes-unir", "value")],
+         State("lotes-unir", "value"),
+         State("lotes-nombre-unido", "value")],
         prevent_initial_call=True,
     )
-    def lotes_generar(n_clicks, seleccion, entrega, destinatarios, unir):
+    def lotes_generar(n_clicks, seleccion, entrega, destinatarios, unir, nombre_unido):
         """Lanza en segundo plano la generación de los informes marcados."""
         if not n_clicks:
             return dash.no_update, dash.no_update
@@ -158,7 +161,7 @@ def register_callbacks(app):
                     "El correo no está configurado en este equipo (archivo .env). Elige otra forma de entrega.",
                     "orange")
         if not lotes.lanzar([fila["id"] for fila in seleccion], entrega=entrega, destinatarios=direcciones,
-                            unir=unir == "unido"):
+                            unir=unir == "unido", nombre_archivo=nombre_unido):
             return False, _aviso("Ya hay un lote generándose. Espera a que termine.", "orange")
         return False, _vista_progreso(lotes.estado())
 
@@ -196,14 +199,16 @@ def register_callbacks(app):
         Input("lotes-tarea-anadir", "n_clicks"),
         [State("lotes-tarea-nombre", "value"),
          State("lotes-tarea-dias", "value"),
-         State("lotes-tarea-hora", "value"),
+         State("lotes-tarea-horas", "value"),
          State("lotes-tarea-destinatarios", "value"),
          State("lotes-tarea-unir", "checked"),
+         State("lotes-tarea-nombre-unido", "value"),
          State("lotes-tabla", "selectedRows"),
          State("lotes-tarea-editando", "data")],
         prevent_initial_call=True,
     )
-    def lotes_programar_tarea(n_clicks, nombre, dias, hora, destinatarios, unir, seleccion, editando):
+    def lotes_programar_tarea(n_clicks, nombre, dias, hora, destinatarios, unir, nombre_unido,
+                              seleccion, editando):
         """Crea una tarea semanal con los informes marcados, o guarda los cambios de la que se edita."""
         nada = dash.no_update
         if not n_clicks:
@@ -212,11 +217,13 @@ def register_callbacks(app):
         try:
             if editando:
                 tareas = lotes_programador.actualizar_tarea(
-                    editando, nombre or "", marcados, dias, hora or "", destinatarios, bool(unir))
+                    editando, nombre or "", marcados, dias, hora or "", destinatarios, bool(unir),
+                    nombre_archivo=nombre_unido)
                 texto = f"Guardados los cambios de '{(nombre or '').strip()}'."
             else:
                 tarea = lotes_programador.nueva_tarea(
-                    nombre or "", marcados, dias, hora or "", destinatarios, unir=bool(unir))
+                    nombre or "", marcados, dias, hora or "", destinatarios, unir=bool(unir),
+                    nombre_archivo=nombre_unido)
                 tareas = lotes_programador.anadir_tarea(tarea)
                 texto = f"Programada '{tarea['nombre']}' con {len(tarea['informes'])} informe(s)."
         except lotes.LoteError as exc:
@@ -226,9 +233,10 @@ def register_callbacks(app):
     @app.callback(
         [Output("lotes-tarea-nombre", "value"),
          Output("lotes-tarea-dias", "value"),
-         Output("lotes-tarea-hora", "value"),
+         Output("lotes-tarea-horas", "value"),
          Output("lotes-tarea-destinatarios", "value"),
          Output("lotes-tarea-unir", "checked"),
+         Output("lotes-tarea-nombre-unido", "value"),
          Output("lotes-tarea-editando", "data", allow_duplicate=True),
          Output("lotes-tarea-anadir", "children", allow_duplicate=True),
          Output("lotes-tarea-cancelar", "style", allow_duplicate=True),
@@ -242,20 +250,22 @@ def register_callbacks(app):
         """Carga en el formulario la tarea marcada para editarla, o cancela la edición."""
         nada = dash.no_update
         if dash.ctx.triggered_id == "lotes-tarea-cancelar":
-            return "", [], "08:00", "", False, None, TEXTO_PROGRAMAR, {"display": "none"}, []
+            return "", [], "08:00", "", False, "", None, TEXTO_PROGRAMAR, {"display": "none"}, []
         if dash.ctx.triggered_id != "lotes-tarea-editar":
-            return (nada,) * 9
+            return (nada,) * 10
         if not seleccion or len(seleccion) != 1:
-            return (nada,) * 8 + (_aviso("Marca una sola tarea para editarla.", "orange"),)
+            return (nada,) * 9 + (_aviso("Marca una sola tarea para editarla.", "orange"),)
         tarea = next((t for t in lotes_programador.cargar_tareas() if t["id"] == seleccion[0]["id"]), None)
         if tarea is None:
-            return (nada,) * 8 + (_aviso("Esa tarea ya no existe.", "orange"),)
+            return (nada,) * 9 + (_aviso("Esa tarea ya no existe.", "orange"),)
         aviso = _aviso(
             f"Editando '{tarea['nombre']}'. Cambia lo que necesites y pulsa \"{TEXTO_GUARDAR}\". "
             "Si marcas informes en la tabla de arriba, sustituirán a los de la tarea; si no marcas ninguno, "
             "se conservan los que tenía.", "blue")
-        return (tarea["nombre"], [str(d) for d in tarea.get("dias") or []], tarea.get("hora") or "08:00",
-                ", ".join(tarea.get("destinatarios") or []), bool(tarea.get("unir")), tarea["id"],
+        return (tarea["nombre"], [str(d) for d in tarea.get("dias") or []],
+                ", ".join(lotes_programador.horas_de(tarea)) or "08:00",
+                ", ".join(tarea.get("destinatarios") or []), bool(tarea.get("unir")),
+                tarea.get("nombre_archivo") or "", tarea["id"],
                 TEXTO_GUARDAR, {"display": "inline-block"}, aviso)
 
     @app.callback(
@@ -305,3 +315,28 @@ def register_callbacks(app):
             return dash.no_update, _aviso(
                 "Los informes de esa ejecución ya no están en el servidor.", "orange")
         return dcc.send_file(str(paquete)), []
+
+    @app.callback(
+        [Output("lotes-limpieza-aviso", "children"),
+         Output("lotes-limpieza-estado", "children")],
+        [Input("lotes-limpieza-guardar", "n_clicks"),
+         Input("lotes-limpieza-ahora", "n_clicks")],
+        [State("lotes-limpieza-activa", "checked"),
+         State("lotes-limpieza-dias", "value"),
+         State("lotes-limpieza-tope", "value")],
+        prevent_initial_call=True,
+    )
+    def lotes_limpieza_informes(_guardar, _ahora, activa, dias, tope):
+        """Guarda la configuración de limpieza o la ejecuta en el momento."""
+        if not dash.ctx.triggered_id:
+            return dash.no_update, dash.no_update
+        try:
+            lotes_limpieza.guardar_config(bool(activa), dias, tope)
+            if dash.ctx.triggered_id == "lotes-limpieza-guardar":
+                return _aviso("Configuración guardada.", "green"), texto_ocupacion()
+            resultado = lotes_limpieza.limpiar()
+        except lotes.LoteError as exc:
+            return _aviso(str(exc), "orange"), dash.no_update
+        return _aviso(
+            f"Limpieza hecha: {resultado['borrados']} archivo(s) borrados, "
+            f"{resultado['bytes'] / 1024 ** 2:.1f} MB liberados.", "green"), texto_ocupacion()

@@ -39,7 +39,8 @@ def _tarea(ahora=LUNES_0755, **cambios):
 
 def test_nueva_tarea_normaliza_y_valida(entorno):
     tarea = _tarea(destinatarios="a@x.com, b@y.es")
-    assert tarea["dias"] == [0, 2] and tarea["hora"] == "08:00" and tarea["activa"] is True
+    # desde que una tarea admite varias horas, se guardan en la lista "horas" (antes, "hora")
+    assert tarea["dias"] == [0, 2] and tarea["horas"] == ["08:00"] and tarea["activa"] is True
     assert tarea["destinatarios"] == ["a@x.com", "b@y.es"]
     # el último turno pasado (miércoles anterior) queda marcado: no cuenta como perdido
     assert tarea["ultimo_turno"] == "2026-12-09T08:00"
@@ -70,7 +71,7 @@ def test_revisar_lanza_una_sola_vez_por_turno(entorno):
     assert ids == ["a", "b"]
     # "unir" se añadió al permitir entregar el lote en un único PDF; el resto no cambia
     assert opciones == {"origen": "programada", "tarea": "Semanal", "entrega": "correo",
-                        "destinatarios": ["a@x.com"], "unir": False}
+                        "destinatarios": ["a@x.com"], "unir": False, "nombre_archivo": None}
     assert prog.cargar_tareas()[0]["ultimo_turno"] == "2026-12-14T08:00"
 
 
@@ -143,7 +144,7 @@ def test_actualizar_tarea(entorno):
     cambiada = prog.actualizar_tarea(tarea["id"], "Nueva", None, ["0"], "07:00", "b@y.es", True,
                                      ahora=LUNES_0755)[0]
     assert cambiada["nombre"] == "Nueva" and cambiada["informes"] == ["a", "b"]
-    assert cambiada["dias"] == [0] and cambiada["hora"] == "07:00" and cambiada["unir"] is True
+    assert cambiada["dias"] == [0] and cambiada["horas"] == ["07:00"] and cambiada["unir"] is True
     assert cambiada["destinatarios"] == ["b@y.es"] and cambiada["id"] == tarea["id"]
     assert cambiada["ultimo_turno"] == "2026-12-14T07:00"
     prog.revisar(LUNES_0755)
@@ -153,3 +154,39 @@ def test_actualizar_tarea(entorno):
         prog.actualizar_tarea(tarea["id"], "", None, [0], "07:00")
     with pytest.raises(lotes.LoteError):
         prog.actualizar_tarea("no-existe", "X", None, [0], "07:00")
+
+
+def test_varias_horas_al_dia(entorno):
+    tarea = prog.nueva_tarea("Dos", ["a"], [0], "14:30, 8:00; 08:00", ahora=LUNES_0755)
+    assert tarea["horas"] == ["08:00", "14:30"]
+    assert prog.proximo_turno(tarea, LUNES_0755) == datetime(2026, 12, 14, 8, 0)
+    assert prog.proximo_turno(tarea, LUNES_0803) == datetime(2026, 12, 14, 14, 30)
+    assert prog.turno_debido(tarea, datetime(2026, 12, 14, 14, 31)) == datetime(2026, 12, 14, 14, 30)
+    prog.anadir_tarea(tarea)
+    prog.revisar(LUNES_0803)
+    prog.revisar(datetime(2026, 12, 14, 12, 0))
+    prog.revisar(datetime(2026, 12, 14, 14, 31))
+    prog.revisar(datetime(2026, 12, 14, 14, 33))
+    assert len(entorno["lanzados"]) == 2 and lotes.cargar_historial() == []
+    for mala in ("", "8", "24:00", "08:00, tarde"):
+        with pytest.raises(lotes.LoteError):
+            prog.normalizar_horas(mala)
+    assert prog.normalizar_horas(["9:05", "09:05"]) == ["09:05"]
+
+
+def test_tarea_antigua_con_una_sola_hora_sigue_funcionando(entorno):
+    antigua = {"id": "v1", "nombre": "Vieja", "informes": ["a"], "dias": [0], "hora": "08:00",
+               "destinatarios": [], "activa": True, "ultimo_turno": "2026-12-07T08:00"}
+    prog.guardar_tareas([antigua])
+    assert prog.horas_de(antigua) == ["08:00"]
+    prog.revisar(LUNES_0803)
+    assert len(entorno["lanzados"]) == 1
+    editada = prog.actualizar_tarea("v1", "Vieja", None, [0], "08:00, 16:00")[0]
+    assert editada["horas"] == ["08:00", "16:00"] and "hora" not in editada
+
+
+def test_tarea_con_nombre_de_archivo(entorno):
+    prog.anadir_tarea(prog.nueva_tarea("N", ["a"], [0], "08:00", ahora=LUNES_0755, unir=True,
+                                       nombre_archivo=" Informe {fecha} "))
+    prog.revisar(LUNES_0803)
+    assert entorno["lanzados"][0][1]["nombre_archivo"] == "Informe {fecha}"

@@ -39,6 +39,7 @@ ARCHIVO_INFORMES = LOTES_DIR / "informes.json"
 ARCHIVO_HISTORIAL = LOTES_DIR / "historial.json"
 SALIDA_POR_DEFECTO = _RAIZ / "informes"
 PAQUETES_DIR = SALIDA_POR_DEFECTO / "_paquetes"
+UNIDOS_DIR = SALIDA_POR_DEFECTO / "_unidos"
 
 ENTREGAS = ("carpeta", "descarga", "correo")
 MAX_HISTORIAL = 500
@@ -195,13 +196,15 @@ def generar_uno(informe: dict) -> Path:
 
 def lanzar(ids: list[str], archivo: Path | None = None, *, origen: str = "manual",
            tarea: str | None = None, entrega: str = "carpeta",
-           destinatarios: list[str] | None = None, unir: bool = False) -> bool:
+           destinatarios: list[str] | None = None, unir: bool = False,
+           nombre_archivo: str | None = None) -> bool:
     """Genera en segundo plano los informes indicados, uno tras otro.
 
     ``entrega``: ``"carpeta"`` (solo se guardan), ``"descarga"`` (además se prepara
     un paquete para bajarlo desde el navegador) o ``"correo"`` (además se envían a
     ``destinatarios``). Con ``unir`` la descarga o el correo llevan un único PDF
-    con todos los informes. ``origen`` y ``tarea`` se anotan en el historial.
+    con todos los informes, llamado ``nombre_archivo`` si se indica (ver
+    ``nombre_unido``). ``origen`` y ``tarea`` se anotan en el historial.
 
     Devuelve False si ya hay un lote en curso o si ningún id existe.
     """
@@ -229,6 +232,7 @@ def lanzar(ids: list[str], archivo: Path | None = None, *, origen: str = "manual
             "entrega": entrega,
             "destinatarios": list(destinatarios or []),
             "unir": bool(unir),
+            "nombre_archivo": (nombre_archivo or "").strip() or None,
             "unido": None,
             "descarga": None,
             "correo": None,
@@ -283,7 +287,12 @@ def _ejecutar(informes: list[dict], archivo: Path | None) -> None:
     marca = datetime.now().strftime("%Y%m%d_%H%M%S")
     if copia["unir"] and len(pdfs) > 1:
         try:
-            unido = unir_pdfs(pdfs, SALIDA_POR_DEFECTO / nombre_unido(copia.get("tarea"), marca))
+            if copia.get("nombre_archivo"):
+                # nombre elegido por el usuario: carpeta propia por ejecución para no pisar otras
+                destino_unido = UNIDOS_DIR / marca / nombre_unido(None, marca, copia["nombre_archivo"])
+            else:
+                destino_unido = SALIDA_POR_DEFECTO / nombre_unido(copia.get("tarea"), marca)
+            unido = unir_pdfs(pdfs, destino_unido)
         except Exception as exc:
             logger.exception("Lote: no se pudieron unir los PDF")
             aviso = f"No se pudieron unir los informes en un único PDF ({exc}); se entregan separados."
@@ -447,8 +456,19 @@ def agrupar_por_tamano(archivos: list[Path], limite_bytes: int) -> tuple[list[li
     return grupos, grandes
 
 
-def nombre_unido(tarea: str | None, marca: str) -> str:
-    """Nombre del PDF único de un lote: ``{tarea o 'lote'}_{marca}.pdf``."""
+def nombre_unido(tarea: str | None, marca: str, elegido: str | None = None) -> str:
+    """Nombre del PDF único de un lote.
+
+    Con ``elegido`` se usa ese nombre tal cual (admite ``{fecha}``, que se sustituye
+    por AAAAMMDD), sin caracteres no válidos y con extensión ``.pdf``. Sin él,
+    ``{tarea o 'lote'}_{marca}.pdf``.
+    """
+    if elegido and elegido.strip():
+        nombre = elegido.strip().replace("{fecha}", marca[:8])
+        if nombre.lower().endswith(".pdf"):
+            nombre = nombre[:-4]
+        nombre = re.sub(r'[\\/:*?"<>|]+', "_", nombre).strip(" ._")
+        return f"{nombre or 'lote'}.pdf"
     base = re.sub(r'[\\/:*?"<>|\s]+', "_", tarea or "lote").strip("_") or "lote"
     return f"{base}_{marca}.pdf"
 

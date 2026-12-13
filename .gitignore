@@ -58,3 +58,6 @@ debug_bias.json
 # Impresión por lotes: lista de informes definida en cada equipo y PDF generados
 lotes/
 informes/
+
+# Credenciales locales (correo SMTP para el envío de lotes)
+.env

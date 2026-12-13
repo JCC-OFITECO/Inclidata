@@ -66,6 +66,8 @@ Punto de entrada único. Inicializa Dash, define el layout de sidebar + contenid
 
 `utils/lotes.py` guarda la lista de informes del lote (`lotes/informes.json`) y los genera en un hilo llamando a `utils/generar_informe.py`; no importa Dash. La página `/lotes` (`pages/lotes_layout.py` y `pages/lotes.py`, ids con prefijo `lotes-`) solo pinta la tabla y sigue el avance con un `dcc.Interval`.
 
+`utils/lotes_programador.py` guarda las tareas semanales (`lotes/tareas.json`) y las lanza desde un hilo que `app.py` arranca en su bloque `__main__`. `utils/mailer.py` es copia literal del de Maketator (no se parchea aquí) y lee `SMTP_*` de `.env`. `utils/lotes.py` anota cada ejecución en `lotes/historial.json` y prepara la entrega (paquete para descargar o correo).
+
 ### Módulo IPI (vertical aislado, DEC-011)
 Inclinómetros automáticos en cadena. Trasplantado de Inclidata_IPI; no comparte stores, callbacks ni datos con el resto de páginas.
 

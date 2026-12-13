@@ -47,3 +47,4 @@ pywin32>=311; platform_system == "Windows"
 
 # Testing
 pytest==9.2.0
+python-dotenv==1.2.2  # envío de correo de lotes (utils/mailer.py, copiado de Maketator): lee SMTP_* de .env

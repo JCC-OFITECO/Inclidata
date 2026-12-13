@@ -6,8 +6,13 @@ de la biblioteca, las imágenes (logos) de sus huecos dinámicos, el número de
 últimas campañas y la carpeta de salida. La campaña seleccionada es siempre la
 última activa en el momento de generar.
 
-La lista se guarda en ``lotes/informes.json`` (no versionado). No hay base de
-datos. La generación usa ``utils.generar_informe`` y no toca el motor.
+La lista se guarda en ``lotes/informes.json`` y cada ejecución queda anotada en
+``lotes/historial.json`` (no versionados). No hay base de datos. La generación
+usa ``utils.generar_informe`` y no toca el motor.
+
+Entrega de un lote: los PDF quedan siempre en su carpeta de salida. Además se
+puede pedir un paquete para descargar desde el navegador (``"descarga"``) o el
+envío por correo (``"correo"``, con ``utils/mailer.py``).
 
 Sin imports de Dash: este módulo lo usan la página Lotes y, más adelante, el
 programador.
@@ -20,6 +25,7 @@ import os
 import re
 import threading
 import uuid
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
@@ -29,7 +35,14 @@ _RAIZ = Path(__file__).resolve().parent.parent
 DATA_DIR = _RAIZ / "data"
 LOTES_DIR = _RAIZ / "lotes"
 ARCHIVO_INFORMES = LOTES_DIR / "informes.json"
+ARCHIVO_HISTORIAL = LOTES_DIR / "historial.json"
 SALIDA_POR_DEFECTO = _RAIZ / "informes"
+PAQUETES_DIR = SALIDA_POR_DEFECTO / "_paquetes"
+
+ENTREGAS = ("carpeta", "descarga", "correo")
+MAX_HISTORIAL = 500
+# Un correo admite 25 MB ya codificado; el adjunto crece un 37 % al codificarse.
+LIMITE_ADJUNTO_BYTES = 17 * 1024 * 1024
 
 ULTIMAS_CAMP_POR_DEFECTO = 30
 
@@ -179,12 +192,20 @@ def generar_uno(informe: dict) -> Path:
     return destino
 
 
-def lanzar(ids: list[str], archivo: Path | None = None) -> bool:
+def lanzar(ids: list[str], archivo: Path | None = None, *, origen: str = "manual",
+           tarea: str | None = None, entrega: str = "carpeta",
+           destinatarios: list[str] | None = None) -> bool:
     """Genera en segundo plano los informes indicados, uno tras otro.
+
+    ``entrega``: ``"carpeta"`` (solo se guardan), ``"descarga"`` (además se prepara
+    un paquete para bajarlo desde el navegador) o ``"correo"`` (además se envían a
+    ``destinatarios``). ``origen`` y ``tarea`` se anotan en el historial.
 
     Devuelve False si ya hay un lote en curso o si ningún id existe.
     """
     global _trabajo
+    if entrega not in ENTREGAS:
+        raise LoteError(f"Entrega no válida: {entrega}")
     pedidos = set(ids or [])
     informes = [i for i in cargar_informes(archivo) if i["id"] in pedidos]
     if not informes:
@@ -193,6 +214,7 @@ def lanzar(ids: list[str], archivo: Path | None = None) -> bool:
         if _trabajo is not None and _trabajo["fase"] == "en curso":
             return False
         _trabajo = {
+            "id": uuid.uuid4().hex[:10],
             "fase": "en curso",
             "total": len(informes),
             "hechos": 0,
@@ -200,6 +222,12 @@ def lanzar(ids: list[str], archivo: Path | None = None) -> bool:
             "resultados": [],
             "inicio": datetime.now().isoformat(timespec="seconds"),
             "fin": None,
+            "origen": origen,
+            "tarea": tarea,
+            "entrega": entrega,
+            "destinatarios": list(destinatarios or []),
+            "descarga": None,
+            "correo": None,
         }
     threading.Thread(target=_ejecutar, args=(informes, archivo), daemon=True).start()
     return True
@@ -241,7 +269,181 @@ def _ejecutar(informes: list[dict], archivo: Path | None) -> None:
         with _lock_trabajo:
             _trabajo["hechos"] += 1
             _trabajo["resultados"].append({"id": informe["id"], "informe": etiqueta, **resultado})
+
     with _lock_trabajo:
+        _trabajo["actual"] = "Preparando la entrega"
+        copia = dict(_trabajo)
+        copia["resultados"] = list(_trabajo["resultados"])
+    pdfs = [Path(r["detalle"]) for r in copia["resultados"] if r["ok"]]
+    descarga, correo = None, None
+    try:
+        if copia["entrega"] == "descarga" and pdfs:
+            descarga = str(empaquetar(pdfs, f"lote_{datetime.now().strftime('%Y%m%d_%H%M%S')}")[0])
+        elif copia["entrega"] == "correo":
+            correo = enviar_por_correo(copia)
+    except Exception as exc:
+        logger.exception("Lote: fallo en la entrega")
+        correo = f"Fallo en la entrega: {exc}"
+
+    fin = datetime.now().isoformat(timespec="seconds")
+    try:
+        anotar_ejecucion({
+            "id": copia["id"], "inicio": copia["inicio"], "fin": fin,
+            "origen": copia["origen"], "tarea": copia["tarea"],
+            "total": copia["total"], "correctos": len(pdfs),
+            "fallos": [{"informe": r["informe"], "detalle": r["detalle"]}
+                       for r in copia["resultados"] if not r["ok"]],
+            "archivos": [str(p) for p in pdfs],
+            "entrega": copia["entrega"], "destinatarios": copia["destinatarios"],
+            "correo": correo, "nota": None,
+        })
+    except Exception:
+        logger.exception("Lote: no se pudo anotar la ejecución en el historial")
+    with _lock_trabajo:
+        _trabajo["descarga"] = descarga
+        _trabajo["correo"] = correo
         _trabajo["fase"] = "terminado"
         _trabajo["actual"] = None
-        _trabajo["fin"] = datetime.now().isoformat(timespec="seconds")
+        _trabajo["fin"] = fin
+
+
+# ── Entrega: paquetes y correo ────────────────────────────────────────────────
+
+def validar_destinatarios(texto: str | list | None) -> list[str]:
+    """Convierte un texto con direcciones (separadas por coma, punto y coma o espacios) en lista."""
+    if isinstance(texto, (list, tuple)):
+        candidatos = [str(t).strip() for t in texto]
+    else:
+        candidatos = re.split(r"[,;\s]+", texto or "")
+    direcciones = [c for c in candidatos if c]
+    malas = [d for d in direcciones if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", d)]
+    if malas:
+        raise LoteError(f"Dirección de correo no válida: {', '.join(malas)}")
+    return direcciones
+
+
+def empaquetar(pdfs: list[Path], nombre_base: str, limite_bytes: int | None = None,
+               carpeta: Path | None = None) -> list[Path]:
+    """Agrupa los PDF en archivos ``.zip`` dentro de ``informes/_paquetes``.
+
+    Sin límite devuelve un único zip (o el propio PDF si solo hay uno). Con límite
+    reparte los PDF en varios zip que no lo superen; un PDF que por sí solo lo
+    supera va sin comprimir.
+    """
+    pdfs = [Path(p) for p in pdfs if Path(p).is_file()]
+    if not pdfs:
+        return []
+    if len(pdfs) == 1:
+        return [pdfs[0]]
+    grupos: list[list[Path]] = [[]]
+    ocupado = 0
+    for pdf in pdfs:
+        peso = pdf.stat().st_size
+        if limite_bytes is not None and grupos[-1] and ocupado + peso > limite_bytes:
+            grupos.append([])
+            ocupado = 0
+        grupos[-1].append(pdf)
+        ocupado += peso
+    carpeta = carpeta or PAQUETES_DIR
+    carpeta.mkdir(parents=True, exist_ok=True)
+    salida: list[Path] = []
+    for numero, grupo in enumerate(grupos, start=1):
+        if len(grupo) == 1 and len(grupos) > 1:
+            salida.append(grupo[0])
+            continue
+        sufijo = f"_parte{numero}" if len(grupos) > 1 else ""
+        destino = carpeta / f"{nombre_base}{sufijo}.zip"
+        with zipfile.ZipFile(destino, "w", zipfile.ZIP_STORED) as paquete:
+            usados: set[str] = set()
+            for pdf in grupo:
+                nombre = pdf.name
+                contador = 2
+                while nombre in usados:
+                    nombre = f"{pdf.stem}_{contador}{pdf.suffix}"
+                    contador += 1
+                usados.add(nombre)
+                paquete.write(pdf, nombre)
+        salida.append(destino)
+    return salida
+
+
+def enviar_por_correo(trabajo: dict) -> str:
+    """Envía por correo el resultado de un lote. Devuelve una frase con lo ocurrido."""
+    from utils import mailer
+
+    destinatarios = trabajo.get("destinatarios") or []
+    if not destinatarios:
+        return "Correo no enviado: no hay destinatarios."
+    if not mailer.smtp_configurado():
+        return "Correo no enviado: falta configurar el correo en el archivo .env."
+    resultados = trabajo.get("resultados") or []
+    pdfs = [Path(r["detalle"]) for r in resultados if r["ok"]]
+    fallos = [r for r in resultados if not r["ok"]]
+    titulo = trabajo.get("tarea") or "lote manual"
+    fecha = datetime.now().strftime("%d/%m/%Y %H:%M")
+    cuerpo = (f"Informes de inclinómetros generados por IncliData.\n\n"
+              f"Lote: {titulo}\nFecha: {fecha}\n"
+              f"Informes generados: {len(pdfs)} de {trabajo.get('total', len(resultados))}\n")
+    if fallos:
+        cuerpo += "\nNo se pudieron generar:\n" + "".join(
+            f"- {r['informe']}: {r['detalle']}\n" for r in fallos)
+    # Hasta MAX_PARTES informes, un correo por PDF (igual que Maketator). Si son
+    # más, se agrupan en zip para no superar ese número de correos.
+    partes = pdfs
+    if len(pdfs) > mailer.MAX_PARTES:
+        partes = empaquetar(pdfs, f"lote_{datetime.now().strftime('%Y%m%d_%H%M%S')}", LIMITE_ADJUNTO_BYTES)
+    enviadas, total = mailer.enviar_lote(
+        destinatarios, f"IncliData: {titulo} ({fecha})", cuerpo, [str(p) for p in partes],
+        ruta_aviso=str(SALIDA_POR_DEFECTO))
+    if total and enviadas == total:
+        return f"Correo enviado a {', '.join(destinatarios)} ({enviadas} mensaje(s))."
+    return f"Correo incompleto: {enviadas} de {total} mensaje(s) enviados. Revisa el registro de la aplicación."
+
+
+# ── Historial de ejecuciones ──────────────────────────────────────────────────
+
+def cargar_historial(archivo: Path | None = None) -> list[dict]:
+    """Ejecuciones anotadas, de la más reciente a la más antigua."""
+    archivo = archivo or ARCHIVO_HISTORIAL
+    if not archivo.is_file():
+        return []
+    try:
+        datos = json.loads(archivo.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.error("No se pudo leer %s: %s", archivo, exc)
+        return []
+    ejecuciones = datos.get("ejecuciones") if isinstance(datos, dict) else None
+    return [e for e in ejecuciones if isinstance(e, dict)] if isinstance(ejecuciones, list) else []
+
+
+def anotar_ejecucion(registro: dict, archivo: Path | None = None) -> None:
+    """Añade una ejecución al historial, que conserva las ``MAX_HISTORIAL`` más recientes."""
+    archivo = archivo or ARCHIVO_HISTORIAL
+    with _lock_archivo:
+        ejecuciones = [registro] + cargar_historial(archivo)
+        archivo.parent.mkdir(parents=True, exist_ok=True)
+        temporal = archivo.with_suffix(".tmp")
+        temporal.write_text(
+            json.dumps({"version": 1, "ejecuciones": ejecuciones[:MAX_HISTORIAL]}, ensure_ascii=False, indent=2),
+            encoding="utf-8")
+        os.replace(temporal, archivo)
+
+
+def anotar_no_realizada(tarea: str, total: int, motivo: str, cuando: datetime | None = None) -> None:
+    """Deja constancia en el historial de una ejecución programada que no se hizo."""
+    momento = (cuando or datetime.now()).isoformat(timespec="seconds")
+    anotar_ejecucion({
+        "id": uuid.uuid4().hex[:10], "inicio": momento, "fin": momento,
+        "origen": "programada", "tarea": tarea, "total": total, "correctos": 0,
+        "fallos": [], "archivos": [], "entrega": None, "destinatarios": [],
+        "correo": None, "nota": f"No realizada: {motivo}",
+    })
+
+
+def paquete_de_ejecucion(ejecucion_id: str) -> Path | None:
+    """Paquete descargable con los PDF de una ejecución del historial que sigan en disco."""
+    for ejecucion in cargar_historial():
+        if ejecucion.get("id") == ejecucion_id:
+            partes = empaquetar([Path(a) for a in ejecucion.get("archivos") or []], f"lote_{ejecucion_id}")
+            return partes[0] if partes else None
+    return None

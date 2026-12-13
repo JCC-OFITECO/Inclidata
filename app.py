@@ -226,11 +226,19 @@ if __name__ == "__main__":
     # escribe archivos en runtime (json_inclis, ipi_data, lotes, logs). Sin esto, los callbacks en vuelo mueren con
     # 'server did not respond'. Ver CONTEXT.md.
     modo_dev = os.environ.get("INCLIDATA_DEBUG") == "1"
+
+    # Programador de lotes: un único hilo. Con el reloader del modo dev hay dos procesos
+    # (vigilante e hijo); solo el hijo, que es el que sirve la app, lo arranca.
+    if not modo_dev or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+        from utils import lotes_programador
+        lotes_programador.iniciar()
+
     if modo_dev:
         app.run(debug=True, dev_tools_hot_reload=False, port=8051,
                 exclude_patterns=["*json_inclis*", "*.log", "*.pdf", "*vista_previa*",
                                    "*_assets/registry.json*",
                                    "*ipi_data*", "*.parquet", "*.db", "*.db-wal", "*.db-shm",
-                                   "*informes.json", "*informes.tmp"])
+                                   "*informes.json", "*informes.tmp", "*tareas.json", "*tareas.tmp",
+                                   "*historial.json", "*historial.tmp", "*.zip"])
     else:
         app.run(debug=False, use_reloader=False, port=8051)

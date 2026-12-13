@@ -167,9 +167,23 @@ Registro de decisiones relevantes. Formato: **Estado** / **Decisión** / **Motiv
 
 **Motivo:** IncliData debe funcionar de forma autónoma, con su propio motor y sus plantillas en disco. Hasta ahora las plantillas se copiaban a mano y sin sus imágenes.
 
-**Consecuencia:** El paquete nunca transporta código: declara qué scripts necesita y el importador rechaza la plantilla si esta instalación no los tiene (hay que re-trasplantar el motor antes). Solo motor `html` (DEC-010). El JSON se instala sin modificar en `biblioteca_plantillas/html/{nombre}/`; no se sobrescribe una plantilla existente sin pedirlo. Se validan rutas, tipos de archivo, tamaños y sumas SHA-256. Al cargar una plantilla en Graficar, las rutas de imagen relativas a su carpeta se convierten en absolutas solo en memoria (`absolutizar_imagenes`), porque el motor no las resuelve cuando renderiza desde estado; el motor no se toca. Pendiente: exportador en Maketator, importación desde la interfaz, y las imágenes en modo dinámico (el motor las busca en `images/` según `context["imagenes_dinamicas"]`, que IncliData todavía no rellena). El contrato `_migracion/CONTRATO_motor_maketador.md` no se ha modificado; el formato del paquete se incorporará a él cuando se coordine con Maketator.
+**Consecuencia:** El paquete nunca transporta código: declara qué scripts necesita y el importador rechaza la plantilla si esta instalación no los tiene (hay que re-trasplantar el motor antes). Solo motor `html` (DEC-010). El JSON se instala sin modificar en `biblioteca_plantillas/html/{nombre}/`; no se sobrescribe una plantilla existente sin pedirlo. Se validan rutas, tipos de archivo, tamaños y sumas SHA-256. Al cargar una plantilla en Graficar, las rutas de imagen relativas a su carpeta se convierten en absolutas solo en memoria (`absolutizar_imagenes`), porque el motor no las resuelve cuando renderiza desde estado; el motor no se toca. Pendiente: exportador en Maketator e importación desde la interfaz. Las imágenes en modo dinámico se tratan en DEC-013. El contrato `_migracion/CONTRATO_motor_maketador.md` no se ha modificado; el formato del paquete se incorporará a él cuando se coordine con Maketator.
 
 **Fuente:** Sprint S6; `utils/paquete_plantillas.py`; `tests/test_paquete_plantillas.py`.
+
+---
+
+## DEC-013 — Imágenes dinámicas de los informes: se eligen al imprimir
+
+**Estado:** Aprobada (2026-12-13, decisión del usuario)
+
+**Decisión:** Los huecos de imagen en modo dinámico de una plantilla (logos) se eligen en el diálogo de informe de Graficar: un selector por hueco, con los archivos de la carpeta `images/` de IncliData. La última elección por plantilla se recuerda en el navegador.
+
+**Motivo:** Es el funcionamiento de Maketator (la imagen se elige por informe, no va dentro de la plantilla) y permite usar una misma plantilla con logos de distintos clientes. IncliData no rellenaba `context["imagenes_dinamicas"]`, por lo que esos logos nunca se imprimían.
+
+**Consecuencia:** `utils/imagenes_informe.py` localiza los huecos, lista `images/` y construye `context["imagenes_dinamicas"]`; `pages/graficar.py` añade los selectores y los pasa al motor. El motor no se toca. `images/` es la misma carpeta que usa el motor (`_IMAGES_DIR`); se versiona vacía (`.gitkeep`) y el usuario copia ahí sus logos. Un hueco sin elección no imprime nada. La memoria vive en el almacenamiento local del navegador (`graficar-imagenes-memoria`), no en disco.
+
+**Fuente:** Sprint S6; `utils/imagenes_informe.py`; `tests/test_imagenes_informe.py`.
 
 ---
 

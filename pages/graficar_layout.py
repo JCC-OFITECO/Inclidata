@@ -578,6 +578,11 @@ def layout():
                     # Contenedor dinámico para los campos editables
                     html.Div(id="contenedor-campos-editables", children=[]),
 
+                    # Imágenes dinámicas de la plantilla (logos): un selector por hueco.
+                    # La última elección por plantilla se recuerda en el navegador.
+                    html.Div(id="contenedor-imagenes-informe", children=[]),
+                    dcc.Store(id="graficar-imagenes-memoria", storage_type="local"),
+
                     # Parámetros de configuración del gráfico
                     dmc.Space(h=20),
                     dmc.Divider(label="Configuración del gráfico"),

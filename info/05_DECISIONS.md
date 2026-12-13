@@ -187,6 +187,20 @@ Registro de decisiones relevantes. Formato: **Estado** / **Decisión** / **Motiv
 
 ---
 
+## DEC-014 — Impresión por lotes y programada propia, para el periodo de transición
+
+**Estado:** Aprobada (2026-12-13, decisión del usuario)
+
+**Decisión:** Mientras los datos de inclinómetros no estén integrados en TunnelData, Maketator no imprime inclinómetros y los informes se generan desde IncliData. Para ello IncliData tendrá un módulo propio y ligero de impresión por lotes y programada, en tres pasos: (1) generación del PDF separada de la pantalla de Graficar y lanzable por consola; (2) página de lotes; (3) programador con historial.
+
+**Motivo:** Trasplantar la dispatch table y el programador de Maketator supondría traer más de 13.000 líneas acopladas a su base de datos, servidores, traducciones y sistema de diseño, y mantenerlas sincronizadas. Un módulo propio cubre la necesidad del periodo de transición y se puede retirar sin afectar al resto.
+
+**Consecuencia:** Paso 1 hecho: `utils/generar_informe.py` reúne la sustitución de `$CURRENT`, el contexto del contrato §2.2 y la llamada al motor; lo usan `pages/graficar.py` y la consola (`python -m utils.generar_informe SENSOR.json PLANTILLA salida.pdf`). El motor y el contrato no se tocan. Las plantillas siguen llegando de Maketator por paquete (DEC-012). Para la impresión desatendida los JSON de sensor deben estar en una carpeta del servidor. Los sensores IPI quedan fuera hasta que exista su proyección a PDF. El vínculo de datos por API con Maketator queda aparcado.
+
+**Fuente:** `utils/generar_informe.py`; `tests/test_generar_informe.py`.
+
+---
+
 ## Pendiente de confirmar (desde `ESTUDIO_impresion_independiente.md §7`)
 
 Las siguientes preguntas del estudio no tienen evidencia de resolución explícita:

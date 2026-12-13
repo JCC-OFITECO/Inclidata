@@ -2035,12 +2035,11 @@ def register_callbacks(app):
         """
         Genera un informe PDF basado en una plantilla JSON y los datos del tubo.
         """
-        import os
         import copy
-        import tempfile
-        from pathlib import Path
-        from datetime import datetime
-        from utils.report_engine import generate_report_pdf_from_state
+        from utils.generar_informe import (
+            construir_contexto, nombre_archivo_informe, renderizar_pdf,
+            sensor_disponible, sustituir_current, valores_current,
+        )
 
         _log = logging.getLogger(__name__)
 
@@ -2064,86 +2063,39 @@ def register_callbacks(app):
             sensor_id = (datos_tubo or {}).get("info", {}).get("_sensor_id")
             # [PDF-TRACE] 2 — sensor_id y resultado de guardas
             _log.debug("[PDF-TRACE] sensor_id=%s, json_incli_existe=%s",
-                      sensor_id,
-                      (Path("json_inclis") / f"{sensor_id}.json").is_file() if sensor_id else False)
+                      sensor_id, sensor_disponible(sensor_id))
             if sensor_id is None:
                 return None, True, [dmc.Alert(
                     "Vuelve a cargar el archivo del sensor: los datos en memoria son de una sesión anterior al nuevo motor.",
                     title="Sensor no identificado", c="orange", icon=[DashIconify(icon="mdi:alert")],
                 )]
-            if not (Path("json_inclis") / f"{sensor_id}.json").is_file():
+            if not sensor_disponible(sensor_id):
                 return None, True, [dmc.Alert(
                     f"No se encontró json_inclis/{sensor_id}.json. Vuelve a cargar el archivo del sensor.",
                     title="Archivo de sensor no disponible", c="orange", icon=[DashIconify(icon="mdi:alert")],
                 )]
 
-            # Claves de estilo para sustitución $CURRENT (las reservadas del motor viajan solo en context)
-            current_values = {
-                'eje': eje,
-                'orden': True if orden == 'ascendente' else False,
-                'orden_ascendente': True if orden == 'ascendente' else False,
-                'color_scheme': color_scheme,
-                'escala_desplazamiento': escala_desplazamiento,
-                'escala_incremento': escala_incremento,
-                'valor_positivo_desplazamiento': valor_positivo_desplazamiento,
-                'valor_negativo_desplazamiento': valor_negativo_desplazamiento,
-                'valor_positivo_incremento': valor_positivo_incremento,
-                'valor_negativo_incremento': valor_negativo_incremento,
-                'escala_temporal': escala_temporal,
-                'valor_positivo_temporal': valor_positivo_temporal,
-                'valor_negativo_temporal': valor_negativo_temporal,
-                'total_camp': total_camp,
-                'cadencia_dias': cadencia_dias,
-            }
+            # Sustituir $CURRENT en parámetros de elementos grafico/tabla.
+            # El motor HTML lee umbrales del JSON del sensor; no se inyecta leyenda_umbrales.
+            sustituir_current(plantilla_modificada, valores_current(
+                eje, orden, color_scheme,
+                escala_desplazamiento, escala_incremento,
+                valor_positivo_desplazamiento, valor_negativo_desplazamiento,
+                valor_positivo_incremento, valor_negativo_incremento,
+                escala_temporal, valor_positivo_temporal, valor_negativo_temporal,
+                total_camp, cadencia_dias))
 
-            # Sustituir $CURRENT en parámetros de elementos grafico/tabla
-            for pagina_num, pagina_data in plantilla_modificada.get("paginas", {}).items():
-                for elemento_id, elemento in pagina_data.get("elementos", {}).items():
-                    tipo_elemento = elemento.get("tipo")
-                    if tipo_elemento in ["grafico", "tabla"] and "configuracion" in elemento:
-                        parametros = elemento["configuracion"].get("parametros", {})
-                        for param_key, param_value in list(parametros.items()):
-                            if param_value == "$CURRENT" and param_key in current_values:
-                                elemento["configuracion"]["parametros"][param_key] = current_values[param_key]
-                        # El motor HTML lee umbrales del JSON del sensor; no inyectar leyenda_umbrales aquí.
-
-            # Contexto del contrato §2.2
-            context = {
-                "sensor": sensor_id,
-                "sensores": [sensor_id],
-                "fecha_inicial": fecha_inicial,
-                "fecha_final": fecha_final,
-                "fecha_seleccionada": fecha_seleccionada,
-                "ultimas_camp": ultimas_camp,
-                "data": {},
-            }
-            # Imágenes dinámicas elegidas en el diálogo: el motor las busca en images/
+            # Contexto del contrato §2.2, con las imágenes dinámicas elegidas en el
+            # diálogo (el motor las busca en images/)
             from utils.imagenes_informe import contexto_imagenes
-            _imagenes = contexto_imagenes(imagenes_ids, imagenes_valores)
-            if _imagenes:
-                context["imagenes_dinamicas"] = _imagenes
+            context = construir_contexto(
+                sensor_id, fecha_inicial, fecha_final, fecha_seleccionada, ultimas_camp,
+                contexto_imagenes(imagenes_ids, imagenes_valores))
             # [PDF-TRACE] 3 — contexto §2.2 completo antes de llamar al motor
             _log.debug("[PDF-TRACE] context=%s", context)
 
-            nombre_plantilla = plantilla_modificada.get("configuracion", {}).get("nombre_plantilla", "informe") or "informe"
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            nombre_archivo = f"{nombre_plantilla}_{timestamp}.pdf"
-
-            # Render a archivo temporal (cerrar antes de leer — compatibilidad Windows)
-            tmp = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
-            tmp.close()
-            ruta_temporal = tmp.name
-            try:
-                log_hitos = generate_report_pdf_from_state(plantilla_modificada, context, ruta_temporal)
-                # [PDF-TRACE] 4 — motor retornó; tamaño del archivo temporal
-                _log.debug("[PDF-TRACE] generate_report_pdf_from_state retornó; tamaño_tmp=%d bytes; hitos=%s",
-                          Path(ruta_temporal).stat().st_size, log_hitos)
-                pdf_bytes = Path(ruta_temporal).read_bytes()
-            finally:
-                try:
-                    Path(ruta_temporal).unlink(missing_ok=True)
-                except Exception:
-                    pass
+            nombre_archivo = nombre_archivo_informe(plantilla_modificada)
+            pdf_bytes = renderizar_pdf(plantilla_modificada, context)
 
             # [PDF-TRACE] 5 — antes del return con dcc.send_bytes
             _log.debug("[PDF-TRACE] enviando %s (%d bytes)", nombre_archivo, len(pdf_bytes))

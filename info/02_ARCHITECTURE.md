@@ -62,6 +62,8 @@ Punto de entrada único. Inicializa Dash, define el layout de sidebar + contenid
 ### Paquetes de plantillas (DEC-012)
 `utils/paquete_plantillas.py` importa plantillas de Maketator desde un `.zip` con manifiesto (plantilla + imágenes estáticas, nunca código) y las instala en `biblioteca_plantillas/html/{nombre}/`. También expone `absolutizar_imagenes`, que Graficar usa al cargar una plantilla para que el motor encuentre sus imágenes.
 
+`utils/generar_informe.py` genera el PDF de un sensor con una plantilla: sustituye `$CURRENT`, construye el contexto del contrato §2.2 y llama a la fachada del motor. Lo usan el diálogo de informe de Graficar y la consola, sin navegador (DEC-014).
+
 ### Módulo IPI (vertical aislado, DEC-011)
 Inclinómetros automáticos en cadena. Trasplantado de Inclidata_IPI; no comparte stores, callbacks ni datos con el resto de páginas.
 

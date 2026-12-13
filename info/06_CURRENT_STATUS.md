@@ -51,16 +51,13 @@ El backlog de la "Fase 4" descrito en `state.md` (refactorización de `editor_pl
 
 ## Archivos residuales pendientes de limpieza
 
-| Elemento | Estado git | En `.gitignore` | Detalle |
-|---|---|---|---|
-| `debug_bias.json` | Rastreado (`git ls-files` lo devuelve) | No | Generado en runtime por `pages/correcciones.py`. Se indicó como "eliminado" en `state.md §1.3` pero reaparece. |
-| `debug_spikes.json` | Rastreado | No | Ídem. |
-| `kk/grafico_inclinometro_v1.py` | Rastreado | No | Script de gráfico antiguo. `state.md §1.6` indicó la eliminación de carpetas `kk/` pero esta sigue presente. |
-| `temp_lovable_reference/` | Rastreado | No | Referencia temporal del prototipo Lovable (commit `a71aa217`). No tiene uso funcional. |
+Limpieza hecha el 2026-12-13:
 
-> Ninguno de estos archivos se modifica en esta fase de documentación. Son candidatos a limpieza en un commit futuro.
+- `data/` deja de versionarse (1.792 archivos de datos de obra y pruebas). La carpeta se conserva vacía con `.gitkeep`, porque Importar, Correcciones e Importar umbrales trabajan sobre ella; su contenido vive solo en cada equipo o servidor. Los archivos siguen en el historial de git.
+- Eliminados `kk/`, `temp_lovable_reference` (enlace a un repositorio inexistente), `test_thread.pdf` y `test_thread_after_app.pdf`.
+- `debug_bias.json` y `debug_spikes.json` (los escribe `pages/correcciones.py` en ejecución) se eliminan del repositorio y pasan a `.gitignore`.
 
----
+Se conservan `state.md` y `memory/`, obsoletos pero citados como fuente en `01_RULES.md` y `05_DECISIONS.md`.
 
 ## Deuda técnica activa
 
@@ -91,8 +88,8 @@ Estado tras la verificación en la Fase 0 de auditoría.
 | 3 | `info/ESTUDIO_impresion_independiente.md §7` lista 8 decisiones "abiertas" | **Parcialmente resuelta** | 7 de 8 tienen evidencia de resolución en código/commits (DEC-001 a DEC-009). La #6 (assets) permanece pendiente. Ver `05_DECISIONS.md`. |
 | 4 | `CONTEXT_maketator_web.md` describe módulos de Maketator Web que no existen en IncliData | **Confirmada** | `dispatch_table.py`, `admin_servidores.py`, ORM SQLite completo, `engines/reportlab_engine.py`, `core/job_runner.py` no existen en IncliData. El archivo es referencia del sistema origen del trasplante. |
 | 5 | `state.md §Fase 4` menciona `pages/editor_plantilla.py` como pendiente de refactorizar | **Confirmada (obsoleta)** | El archivo fue eliminado en v2.0 (commit `9af43705`). La Fase 4 del backlog quedó desactualizada. |
-| 6 | `kk/` descrita como "eliminada" en `state.md §1.6` pero existe y está rastreada por git | **Confirmada** | `git ls-files kk/` devuelve `kk/grafico_inclinometro_v1.py`. La carpeta `kk/` del estado anterior (plantillas sandbox) fue eliminada, pero esta `kk/` con un script de gráfico es diferente o fue recreada. |
-| 7 | `debug_bias.json` y `debug_spikes.json` descritos como "eliminados" en `state.md §1.3` pero presentes y rastreados | **Confirmada** | Son generados en runtime por `pages/correcciones.py`. La limpieza de `state.md §1.3` se refería a versiones anteriores; reaparecen como artefactos de ejecución. |
+| 6 | `kk/` descrita como "eliminada" en `state.md §1.6` pero existe y está rastreada por git | **Confirmada** | `git ls-files kk/` devuelve `kk/grafico_inclinometro_v1.py`. La carpeta `kk/` del estado anterior (plantillas sandbox) fue eliminada, pero esta `kk/` con un script de gráfico es diferente o fue recreada. | Resuelta en la limpieza del 2026-12-13.
+| 7 | `debug_bias.json` y `debug_spikes.json` descritos como "eliminados" en `state.md §1.3` pero presentes y rastreados | **Confirmada** | Son generados en runtime por `pages/correcciones.py`. La limpieza de `state.md §1.3` se refería a versiones anteriores; reaparecen como artefactos de ejecución. | Resuelta en la limpieza del 2026-12-13.
 | 8 | `models/server.py` y `models/database.py` en `CONTEXT.md §stubs` vs. su contenido real | **Resuelta** | Verificado: son stubs con `class Server` y `get_session()` que lanzan `RuntimeError` explícito. Comportamiento exactamente el descrito. No hay discrepancia funcional. |
 
 ---

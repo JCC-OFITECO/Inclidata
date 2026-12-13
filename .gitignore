@@ -43,3 +43,14 @@ json_inclis/*.json
 # Datos del módulo IPI (SQLite + Parquet por sensor, y conexiones.json con credenciales; no se versionan)
 ipi_data/*
 !ipi_data/.gitkeep
+
+# Datos de trabajo (sensores importados y corregidos; no se versionan)
+data/*
+!data/.gitkeep
+
+# Volcados de depuración que escribe Correcciones en ejecución
+debug_spikes.json
+debug_bias.json
+
+# PDF de pruebas en la raíz
+/*.pdf

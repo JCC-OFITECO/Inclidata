@@ -176,6 +176,5 @@ report_engine.generate_report_pdf_from_state(editor_state, context, output_path)
 
 | Carpeta / Archivo | Estado | Detalle |
 |---|---|---|
-| `kk/` | Rastreado por git | Contiene `grafico_inclinometro_v1.py` (script de gráfico antiguo). No está en `.gitignore`. Ver `06_CURRENT_STATUS.md`. |
-| `temp_lovable_reference/` | Rastreado por git | Referencia temporal del prototipo Lovable. No está en `.gitignore`. Ver `06_CURRENT_STATUS.md`. |
+| `data/` | No versionado (solo `.gitkeep`) | Carpeta de trabajo de Importar, Correcciones e Importar umbrales. Su contenido vive en cada equipo o servidor. |
 | `info/legacy/` | Archivado | Motor ReportLab, template_models.py, funciones editor, graficar_vista_previa_legacy.py. No se importa desde código vivo. |

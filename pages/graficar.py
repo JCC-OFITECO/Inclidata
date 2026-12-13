@@ -1928,6 +1928,68 @@ def register_callbacks(app):
         return generar_campos_parametros(num_pagina, nombre_elemento, parametros_script, current_values)
 
 
+    # Imágenes dinámicas (logos): un selector por cada hueco de la plantilla cargada
+    @app.callback(
+        Output("contenedor-imagenes-informe", "children"),
+        Input("plantilla-json-data", "data"),
+        State("graficar-imagenes-memoria", "data"),
+    )
+    def pintar_selectores_imagenes(plantilla_json, memoria):
+        from utils import imagenes_informe
+
+        huecos = imagenes_informe.huecos_dinamicos(plantilla_json)
+        if not huecos:
+            return []
+        disponibles = imagenes_informe.listar_imagenes()
+        nombre_plantilla = ((plantilla_json or {}).get("configuracion") or {}).get("nombre_plantilla")
+        hijos = [
+            dmc.Space(h=10),
+            dmc.Divider(label="Imágenes del informe"),
+            dmc.Space(h=10),
+        ]
+        if not disponibles:
+            hijos.append(dmc.Alert(
+                "Esta plantilla tiene huecos de imagen, pero la carpeta images/ está vacía. "
+                "Copie ahí los logos (png, jpg, svg) y vuelva a abrir este diálogo.",
+                color="yellow",
+            ))
+            return hijos
+        for hueco in huecos:
+            hijos.append(dmc.Select(
+                id={"type": "graficar-imagen-dinamica", "elemento": hueco["id"]},
+                label=f"{hueco['nombre']} ({hueco['ubicacion']})",
+                placeholder="Sin imagen",
+                data=disponibles,
+                value=imagenes_informe.seleccion_inicial(hueco["id"], nombre_plantilla, memoria, disponibles),
+                clearable=True,
+                searchable=True,
+                comboboxProps={"withinPortal": True, "zIndex": 10000},
+                style={"marginBottom": "10px"},
+            ))
+        return hijos
+
+    @app.callback(
+        Output("graficar-imagenes-memoria", "data"),
+        Input({"type": "graficar-imagen-dinamica", "elemento": ALL}, "value"),
+        State({"type": "graficar-imagen-dinamica", "elemento": ALL}, "id"),
+        State("plantilla-json-data", "data"),
+        State("graficar-imagenes-memoria", "data"),
+        prevent_initial_call=True,
+    )
+    def recordar_imagenes_elegidas(valores, ids, plantilla_json, memoria):
+        nombre_plantilla = ((plantilla_json or {}).get("configuracion") or {}).get("nombre_plantilla")
+        if not nombre_plantilla or not ids:
+            return dash.no_update
+        memoria = dict(memoria or {})
+        elecciones = dict(memoria.get(nombre_plantilla) or {})
+        for comp_id, valor in zip(ids, valores):
+            if valor:
+                elecciones[comp_id["elemento"]] = valor
+            else:
+                elecciones.pop(comp_id["elemento"], None)
+        memoria[nombre_plantilla] = elecciones
+        return memoria
+
     # imprimir pdf
     @app.callback(
         [Output("descargar-informe-pdf", "data"),
@@ -1956,7 +2018,9 @@ def register_callbacks(app):
          State("cadencia_dias", "value"),
          State("leyenda_umbrales", "data"),
          State("slider_fechas", "value"),
-         State("fechas_multiselect", "value")],
+         State("fechas_multiselect", "value"),
+         State({"type": "graficar-imagen-dinamica", "elemento": ALL}, "value"),
+         State({"type": "graficar-imagen-dinamica", "elemento": ALL}, "id")],
         prevent_initial_call=True
     )
     def generar_informe_pdf(n_clicks, plantilla_json, datos_tubo,
@@ -1966,7 +2030,8 @@ def register_callbacks(app):
                         valor_positivo_incremento, valor_negativo_incremento,
                         escala_temporal, valor_positivo_temporal, valor_negativo_temporal,
                         fecha_inicial, fecha_final, total_camp, ultimas_camp, cadencia_dias,
-                        leyenda_umbrales, slider_value, fechas_multiselect):
+                        leyenda_umbrales, slider_value, fechas_multiselect,
+                        imagenes_valores=None, imagenes_ids=None):
         """
         Genera un informe PDF basado en una plantilla JSON y los datos del tubo.
         """
@@ -2052,6 +2117,11 @@ def register_callbacks(app):
                 "ultimas_camp": ultimas_camp,
                 "data": {},
             }
+            # Imágenes dinámicas elegidas en el diálogo: el motor las busca en images/
+            from utils.imagenes_informe import contexto_imagenes
+            _imagenes = contexto_imagenes(imagenes_ids, imagenes_valores)
+            if _imagenes:
+                context["imagenes_dinamicas"] = _imagenes
             # [PDF-TRACE] 3 — contexto §2.2 completo antes de llamar al motor
             _log.debug("[PDF-TRACE] context=%s", context)
 

@@ -12,6 +12,8 @@ from dash_iconify import DashIconify
 from utils import lotes, lotes_programador, mailer
 from utils.generar_informe import listar_plantillas
 
+TEXTO_PROGRAMAR = "Programar los informes marcados"
+TEXTO_GUARDAR = "Guardar cambios de la tarea"
 _OPCIONES_TABLA = {"rowSelection": "multiple", "suppressRowClickSelection": True}
 _COLUMNA = {"flex": 1, "minWidth": 90, "resizable": True, "sortable": True}
 
@@ -57,6 +59,7 @@ def filas_tareas(tareas: list[dict]) -> list[dict]:
             "dias": ", ".join(lotes_programador.DIAS[d][:3] for d in tarea.get("dias") or []),
             "hora": tarea.get("hora", ""),
             "correo": ", ".join(tarea.get("destinatarios") or []),
+            "archivos": "Un único PDF" if tarea.get("unir") else "Separados",
             "estado": "Activa" if tarea.get("activa", True) else "En pausa",
             "proximo": proximo.strftime("%d/%m/%Y %H:%M") if proximo else "",
         })
@@ -181,11 +184,19 @@ def layout():
                               {"label": "Enviar por correo", "value": "correo"},
                               {"label": "Solo guardar en el servidor", "value": "carpeta"}],
                     ),
-                ], span=7),
+                ], span=5),
+                dmc.GridCol([
+                    dmc.Text("Archivos", size="sm", fw=500, mb=4),
+                    dmc.SegmentedControl(
+                        id="lotes-unir", value="separados",
+                        data=[{"label": "Un PDF por informe", "value": "separados"},
+                              {"label": "Todo en un único PDF", "value": "unido"}],
+                    ),
+                ], span=3),
                 dmc.GridCol(dmc.TextInput(
                     id="lotes-destinatarios", label="Destinatarios (si se envía por correo)",
                     placeholder="nombre@empresa.com, otra@empresa.com",
-                ), span=5),
+                ), span=4),
             ], gutter="md", mt="md", align="flex-end"),
             html.Div(id="lotes-progreso", style={"marginTop": "0.75rem"}),
             dcc.Download(id="lotes-descarga"),
@@ -214,9 +225,16 @@ def layout():
                     placeholder="nombre@empresa.com",
                 ), span=4),
             ], gutter="md"),
+            dmc.Switch(id="lotes-tarea-unir", label="Entregar todos los informes en un único PDF",
+                       checked=False, mt="md"),
+            dcc.Store(id="lotes-tarea-editando"),
             dmc.Group([
-                dmc.Button("Programar los informes marcados", id="lotes-tarea-anadir",
+                dmc.Button(TEXTO_PROGRAMAR, id="lotes-tarea-anadir",
                            leftSection=DashIconify(icon="lucide:calendar-plus", width=16)),
+                dmc.Button("Cancelar edición", id="lotes-tarea-cancelar", variant="subtle",
+                           style={"display": "none"}),
+                dmc.Button("Editar tarea marcada", id="lotes-tarea-editar", variant="outline",
+                           leftSection=DashIconify(icon="lucide:pencil", width=16)),
                 dmc.Button("Pausar o reanudar", id="lotes-tarea-pausar", variant="outline",
                            leftSection=DashIconify(icon="lucide:pause", width=16)),
                 dmc.Button("Eliminar tareas", id="lotes-tarea-eliminar", variant="outline", color="red",
@@ -239,6 +257,7 @@ def layout():
                     {"headerName": "Días", "field": "dias"},
                     {"headerName": "Hora", "field": "hora", "maxWidth": 100},
                     {"headerName": "Correo", "field": "correo", "tooltipField": "correo"},
+                    {"headerName": "Archivos", "field": "archivos", "maxWidth": 140},
                     {"headerName": "Estado", "field": "estado", "maxWidth": 120},
                     {"headerName": "Próxima ejecución", "field": "proximo", "minWidth": 160},
                 ],

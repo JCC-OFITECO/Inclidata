@@ -68,8 +68,9 @@ def test_revisar_lanza_una_sola_vez_por_turno(entorno):
     assert len(entorno["lanzados"]) == 1
     ids, opciones = entorno["lanzados"][0]
     assert ids == ["a", "b"]
+    # "unir" se añadió al permitir entregar el lote en un único PDF; el resto no cambia
     assert opciones == {"origen": "programada", "tarea": "Semanal", "entrega": "correo",
-                        "destinatarios": ["a@x.com"]}
+                        "destinatarios": ["a@x.com"], "unir": False}
     assert prog.cargar_tareas()[0]["ultimo_turno"] == "2026-12-14T08:00"
 
 
@@ -127,3 +128,28 @@ def test_iniciar_es_idempotente(entorno, monkeypatch):
     monkeypatch.setattr(prog, "INTERVALO_S", 3600)
     assert prog.iniciar() is True
     assert prog.iniciar() is False
+
+
+def test_tarea_con_unir_lo_pasa_al_lanzar(entorno):
+    prog.anadir_tarea(prog.nueva_tarea("U", ["a"], [0], "08:00", ahora=LUNES_0755, unir=True))
+    prog.revisar(LUNES_0803)
+    assert entorno["lanzados"][0][1]["unir"] is True
+
+
+def test_actualizar_tarea(entorno):
+    tarea = _tarea(destinatarios="a@x.com")
+    prog.anadir_tarea(tarea)
+    # sin informes marcados conserva los que tenía; el turno ya pasado con el horario nuevo no se pierde
+    cambiada = prog.actualizar_tarea(tarea["id"], "Nueva", None, ["0"], "07:00", "b@y.es", True,
+                                     ahora=LUNES_0755)[0]
+    assert cambiada["nombre"] == "Nueva" and cambiada["informes"] == ["a", "b"]
+    assert cambiada["dias"] == [0] and cambiada["hora"] == "07:00" and cambiada["unir"] is True
+    assert cambiada["destinatarios"] == ["b@y.es"] and cambiada["id"] == tarea["id"]
+    assert cambiada["ultimo_turno"] == "2026-12-14T07:00"
+    prog.revisar(LUNES_0755)
+    assert entorno["lanzados"] == [] and lotes.cargar_historial() == []
+    assert prog.actualizar_tarea(tarea["id"], "Nueva", ["z"], [0], "07:00")[0]["informes"] == ["z"]
+    with pytest.raises(lotes.LoteError):
+        prog.actualizar_tarea(tarea["id"], "", None, [0], "07:00")
+    with pytest.raises(lotes.LoteError):
+        prog.actualizar_tarea("no-existe", "X", None, [0], "07:00")

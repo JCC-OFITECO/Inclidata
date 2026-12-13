@@ -182,28 +182,39 @@ def test_lote_con_descarga_prepara_paquete_y_anota_historial(entorno):
     assert lotes.paquete_de_ejecucion("no-existe") is None
 
 
-def test_lote_por_correo_envia_un_pdf_por_mensaje(entorno, monkeypatch):
+def _correo_falso(monkeypatch):
+    """Sustituye el envío real y devuelve la lista de mensajes 'enviados'."""
     from utils import mailer
-    enviado = {}
+    mensajes = []
 
-    def _falso_envio(destinatarios, asunto, cuerpo, partes, ruta_aviso=""):
-        enviado.update(destinatarios=destinatarios, asunto=asunto, cuerpo=cuerpo, partes=partes)
-        return len(partes), len(partes)
+    def _enviar(destinatarios, asunto, cuerpo, adjuntos=None):
+        mensajes.append({"destinatarios": destinatarios, "asunto": asunto, "cuerpo": cuerpo,
+                         "adjuntos": list(adjuntos or [])})
+        return True
 
     monkeypatch.setattr(mailer, "smtp_configurado", lambda: True)
-    monkeypatch.setattr(mailer, "enviar_lote", _falso_envio)
+    monkeypatch.setattr(mailer, "enviar", _enviar)
+    return mensajes
+
+
+def test_lote_por_correo_va_en_un_solo_mensaje(entorno, monkeypatch):
+    # Antes: un mensaje por PDF. Cambio pedido por el usuario (2026-12-13): todo el lote en un correo.
+    mensajes = _correo_falso(monkeypatch)
     a = lotes.nuevo_informe("S1.json", "P1")
-    b = lotes.nuevo_informe("S1.json", "ROTA")
-    lotes.anadir_informe(a)
-    lotes.anadir_informe(b)
-    assert lotes.lanzar([a["id"], b["id"]], entrega="correo", destinatarios=["a@x.com"],
+    b = lotes.nuevo_informe("obra/S2.json", "P2")
+    c = lotes.nuevo_informe("S1.json", "ROTA")
+    for informe in (a, b, c):
+        lotes.anadir_informe(informe)
+    assert lotes.lanzar([a["id"], b["id"], c["id"]], entrega="correo", destinatarios=["a@x.com"],
                         origen="programada", tarea="Semanal")
     _esperar_fin()
-    assert enviado["destinatarios"] == ["a@x.com"] and len(enviado["partes"]) == 1
-    assert enviado["asunto"].startswith("IncliData: Semanal (")
-    assert "Informes generados: 1 de 2" in enviado["cuerpo"] and "plantilla rota" in enviado["cuerpo"]
+    assert len(mensajes) == 1
+    mensaje = mensajes[0]
+    assert mensaje["destinatarios"] == ["a@x.com"] and len(mensaje["adjuntos"]) == 2
+    assert mensaje["asunto"].startswith("IncliData: Semanal (") and "(1/" not in mensaje["asunto"]
+    assert "Informes generados: 2 de 3" in mensaje["cuerpo"] and "plantilla rota" in mensaje["cuerpo"]
     registro = lotes.cargar_historial()[0]
-    assert registro["correo"].startswith("Correo enviado a a@x.com") and registro["tarea"] == "Semanal"
+    assert registro["correo"] == "Correo enviado a a@x.com (1 mensaje(s))." and registro["tarea"] == "Semanal"
 
 
 def test_correo_sin_configurar_no_rompe_el_lote(entorno, monkeypatch):
@@ -217,17 +228,97 @@ def test_correo_sin_configurar_no_rompe_el_lote(entorno, monkeypatch):
     assert lotes.cargar_historial()[0]["correctos"] == 1
 
 
-def test_correo_con_muchos_informes_agrupa_en_zip(entorno, tmp_path, monkeypatch):
-    from utils import mailer
-    recibido = {}
-    monkeypatch.setattr(mailer, "smtp_configurado", lambda: True)
-    monkeypatch.setattr(mailer, "enviar_lote",
-                        lambda d, a, c, partes, ruta_aviso="": (recibido.update(partes=partes), (1, 1))[1])
-    pdfs = _pdfs(tmp_path, [10] * (mailer.MAX_PARTES + 1))
-    trabajo = {"destinatarios": ["a@x.com"], "tarea": None, "total": len(pdfs),
+def test_correo_se_reparte_en_varios_mensajes_si_no_cabe(entorno, tmp_path, monkeypatch):
+    # Sustituye a la antigua agrupación en zip al pasar de 20 informes: ahora el reparto es por tamaño.
+    mensajes = _correo_falso(monkeypatch)
+    monkeypatch.setattr(lotes, "LIMITE_ADJUNTO_BYTES", 100)
+    pdfs = _pdfs(tmp_path, [40, 40, 40, 150])
+    trabajo = {"destinatarios": ["a@x.com"], "tarea": None, "total": 4, "unido": None,
                "resultados": [{"ok": True, "detalle": str(p), "informe": p.name} for p in pdfs]}
-    assert lotes.enviar_por_correo(trabajo).startswith("Correo enviado")
-    assert len(recibido["partes"]) == 1 and recibido["partes"][0].endswith(".zip")
+    assert lotes.enviar_por_correo(trabajo) == "Correo enviado a a@x.com (2 mensaje(s))."
+    assert [len(m["adjuntos"]) for m in mensajes] == [2, 1]
+    assert mensajes[0]["asunto"].endswith("(1/2)") and mensajes[1]["asunto"].endswith("(2/2)")
+    assert "informe_3.pdf" in mensajes[0]["cuerpo"]  # el que no cabe se avisa, no se adjunta
+
+
+def test_correo_incompleto_se_dice(entorno, tmp_path, monkeypatch):
+    from utils import mailer
+    monkeypatch.setattr(mailer, "smtp_configurado", lambda: True)
+    monkeypatch.setattr(mailer, "enviar", lambda *a, **k: False)
+    pdfs = _pdfs(tmp_path, [10])
+    trabajo = {"destinatarios": ["a@x.com"], "total": 1,
+               "resultados": [{"ok": True, "detalle": str(pdfs[0]), "informe": "x"}]}
+    assert lotes.enviar_por_correo(trabajo).startswith("Correo incompleto: 0 de 1")
+
+
+def test_agrupar_por_tamano(tmp_path):
+    pdfs = _pdfs(tmp_path, [60, 60, 30, 200])
+    grupos, grandes = lotes.agrupar_por_tamano(pdfs + [tmp_path / "no_existe.pdf"], 100)
+    assert [[p.name for p in g] for g in grupos] == [["informe_0.pdf"], ["informe_1.pdf", "informe_2.pdf"]]
+    assert [p.name for p in grandes] == ["informe_3.pdf"]
+
+
+def _pdf_real(ruta, paginas):
+    from pypdf import PdfWriter
+    escritor = PdfWriter()
+    for _ in range(paginas):
+        escritor.add_blank_page(width=200, height=200)
+    with open(ruta, "wb") as salida:
+        escritor.write(salida)
+    return ruta
+
+
+def test_unir_pdfs_conserva_todas_las_paginas(tmp_path):
+    from pypdf import PdfReader
+    partes = [_pdf_real(tmp_path / "a.pdf", 2), _pdf_real(tmp_path / "b.pdf", 3)]
+    unido = lotes.unir_pdfs(partes, tmp_path / "sub" / "todo.pdf")
+    assert len(PdfReader(str(unido)).pages) == 5
+    assert lotes.nombre_unido("Informe semanal: obra/1", "20261213_090000") == "Informe_semanal_obra_1_20261213_090000.pdf"
+    assert lotes.nombre_unido(None, "m") == "lote_m.pdf"
+
+
+def test_lote_unido_entrega_un_unico_pdf(entorno, tmp_path, monkeypatch):
+    from pypdf import PdfReader
+    import utils.generar_informe as gi
+
+    def _genera_pdf_real(ruta, plantilla, **opciones):
+        return _pdf_real(tmp_path / "tmp.pdf", 2).read_bytes(), "x.pdf"
+
+    monkeypatch.setattr(gi, "generar_informe", _genera_pdf_real)
+    monkeypatch.setattr(lotes, "nombre_pdf", lambda informe, momento=None: f"{informe['id']}.pdf")
+    mensajes = _correo_falso(monkeypatch)
+    a = lotes.nuevo_informe("S1.json", "P1")
+    b = lotes.nuevo_informe("obra/S2.json", "P2")
+    lotes.anadir_informe(a)
+    lotes.anadir_informe(b)
+
+    assert lotes.lanzar([a["id"], b["id"]], entrega="descarga", unir=True)
+    _esperar_fin()
+    estado = lotes.estado()
+    assert estado["descarga"] == estado["unido"] and estado["descarga"].endswith(".pdf")
+    assert len(PdfReader(estado["descarga"]).pages) == 4
+    registro = lotes.cargar_historial()[0]
+    assert registro["unido"] == estado["unido"] and len(registro["archivos"]) == 2
+    assert str(lotes.paquete_de_ejecucion(registro["id"])) == estado["unido"]
+
+    assert lotes.lanzar([a["id"], b["id"]], entrega="correo", destinatarios=["a@x.com"], unir=True, tarea="T")
+    _esperar_fin()
+    assert len(mensajes) == 1 and len(mensajes[0]["adjuntos"]) == 1
+    assert mensajes[0]["adjuntos"][0] == lotes.estado()["unido"]
+
+
+def test_si_no_se_pueden_unir_se_entregan_separados(entorno, monkeypatch):
+    # los PDF del doble no son PDF reales: la unión falla y el lote no se pierde
+    a = lotes.nuevo_informe("S1.json", "P1")
+    b = lotes.nuevo_informe("obra/S2.json", "P2")
+    lotes.anadir_informe(a)
+    lotes.anadir_informe(b)
+    monkeypatch.setattr(lotes, "nombre_pdf", lambda informe, momento=None: f"{informe['id']}.pdf")
+    assert lotes.lanzar([a["id"], b["id"]], entrega="descarga", unir=True)
+    _esperar_fin()
+    estado = lotes.estado()
+    assert estado["unido"] is None and estado["descarga"].endswith(".zip")
+    assert estado["correo"].startswith("No se pudieron unir")
 
 
 def test_lanzar_rechaza_entrega_desconocida(entorno):
